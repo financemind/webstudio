@@ -134,24 +134,6 @@
 [markdown-embed.md](markdown-embed.md)
 {% endcontent-ref %}
 
-## Animation
-
-{% content-ref url="animation-group.md" %}
-[animation-group.md](animation-group.md)
-{% endcontent-ref %}
-
-{% content-ref url="text-animation.md" %}
-[text-animation.md](text-animation.md)
-{% endcontent-ref %}
-
-{% content-ref url="video-animation.md" %}
-[video-animation.md](video-animation.md)
-{% endcontent-ref %}
-
-{% content-ref url="stagger-animation.md" %}
-[stagger-animation.md](stagger-animation.md)
-{% endcontent-ref %}
-
 ## Head / SEO
 
 {% content-ref url="head-slot.md" %}

@@ -112,4 +112,3 @@ This creates a clean video background without visible controls.
 
 - [Vimeo Background Video](vimeo-background-video.md) – Full background video setup
 - [YouTube](youtube.md) – YouTube video embeds
-- [Video Animation](video-animation.md) – Scroll-controlled video

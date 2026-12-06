@@ -120,5 +120,4 @@ Transforms are GPU-accelerated, making them ideal for animations:
 
 - [Animations](animations.md) – Create scroll-driven and interactive animations
 - [CSS variables](css-variables.md) – Define reusable style values
-- [Animation Group](../core-components/animation-group.md) – Container for scroll-driven animations
 - [Anatomy of the Webstudio builder](anatomy-of-the-webstudio-builder.md) – Learn about the Style Panel
