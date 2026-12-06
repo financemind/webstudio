@@ -21,6 +21,17 @@ ops_load_env
 for _ in $(seq 1 30); do
   code="$(curl -s -H 'Sec-Fetch-Mode: navigate' -o /dev/null -w '%{http_code}' "http://localhost:${PORT}/login" || true)"
   if [ "$code" = 200 ]; then
+    # /login alone does not prove the UI works: also fetch one built asset.
+    asset="$(curl -s -H 'Sec-Fetch-Mode: navigate' "http://localhost:${PORT}/login" | grep -o '/assets/[^"]*\.js' | head -n 1 || true)"
+    if [ -z "$asset" ]; then
+      echo "No /assets/*.js URL found in the /login HTML; see: journalctl -u webstudio-builder -n 100" >&2
+      exit 1
+    fi
+    acode="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:${PORT}${asset}" || true)"
+    if [ "$acode" != 200 ]; then
+      echo "Asset ${asset} returned ${acode:-none}; see: journalctl -u webstudio-builder -n 100" >&2
+      exit 1
+    fi
     echo "Deployed $(git rev-parse --short HEAD)"
     exit 0
   fi

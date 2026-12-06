@@ -2,9 +2,10 @@
 .vercel
 .output
 
+/build
 /build/
-/build.next/
-/build.prev/
+/build.a/
+/build.b/
 /public/build
 /api/index.js
 /api/index.js.map
