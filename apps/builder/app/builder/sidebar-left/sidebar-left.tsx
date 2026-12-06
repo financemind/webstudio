@@ -18,6 +18,7 @@ import {
   ExtensionIcon,
   HelpIcon,
   ImageIcon,
+  ListViewIcon,
   NavigatorIcon,
   PageIcon,
   PlusIcon,
@@ -51,6 +52,7 @@ import { PagesPanel } from "~/builder/features/pages";
 import { NavigatorPanel } from "~/builder/features/navigator";
 import { AssetsPanel } from "~/builder/features/assets";
 import { MarketplacePanel } from "~/builder/features/marketplace";
+import { CmsPanel } from "~/builder/features/cms";
 import type { SidebarPanelName } from "./types";
 
 const none = { Panel: () => null };
@@ -165,6 +167,12 @@ const panels: PanelConfig[] = [
     visibility: {
       content: false,
     },
+  },
+  {
+    name: "cms",
+    label: "CMS",
+    Icon: ListViewIcon,
+    Panel: CmsPanel,
   },
 ];
 
