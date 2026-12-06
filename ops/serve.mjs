@@ -4,7 +4,21 @@
 // routes/oauth.ws.authorize.tsx compares matching origins.
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
+import http from "node:http";
+import https from "node:https";
 import path from "node:path";
+
+// Remix's fetch (installGlobals without nativeFetch) is node-fetch based: it
+// sends `Connection: close` and uses Node's default agent. Since Node 19 that
+// agent keeps sockets alive, and Node puts a socket back in the pool even
+// after `Connection: close` when the response doesn't repeat it. PostgREST
+// closes right after responding, so a query sent straight after another one
+// lands on a closing socket ("socket hang up", ECONNRESET): about 2% of
+// back-to-back calls, seen as random 500s on /dashboard and the builder.
+// Turn keep-alive off for the default agents, as these clients expect.
+// Native fetch and our undici agents are not affected.
+http.globalAgent = new http.Agent({ keepAlive: false });
+https.globalAgent = new https.Agent({ keepAlive: false });
 
 const require = createRequire(path.resolve("package.json"));
 // compression and morgan are dependencies of @remix-run/serve, not of the
