@@ -15,7 +15,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 # new-env.sh writes a 600 file with every required key and random secrets.
 check "$here/new-env.sh" "$tmp/a.env"
-check test "$(stat -f %Lp "$tmp/a.env" 2>/dev/null || stat -c %a "$tmp/a.env")" = 600
+check test "$(stat -c %a "$tmp/a.env" 2>/dev/null || stat -f %Lp "$tmp/a.env")" = 600
 for key in AUTH_SECRET POSTGRES_PASSWORD DATABASE_URL DIRECT_URL AUTH_WS_CLIENT_ID AUTH_WS_CLIENT_SECRET HOST PORT DEV_LOGIN; do
   check grep -q "^$key=" "$tmp/a.env"
 done
