@@ -12,6 +12,7 @@ import { $authPermit } from "~/shared/nano-states/misc";
 import { cmsApi, type ApiError } from "./api";
 import { CollectionSettings } from "./collection-settings";
 import { ItemEditor } from "./item-editor";
+import { AddListView, TemplatePageView } from "./bind-views";
 import { ItemsView } from "./items-view";
 import { canEditItems, canEditStructure } from "./model";
 import type { CmsCollection, Locale } from "./types";
@@ -20,6 +21,8 @@ type View =
   | { view: "collections" }
   | { view: "items"; collectionId: string }
   | { view: "item"; collectionId: string; itemId?: string }
+  | { view: "addList"; collectionId: string }
+  | { view: "templatePage"; collectionId: string }
   | { view: "settings"; collectionId?: string };
 
 type Load =
@@ -34,6 +37,7 @@ export const CmsPanel = (_props: { onClose: () => void }) => {
   const [locale, setLocale] = useState<Locale>("sv");
   const [refreshKey, setRefreshKey] = useState(0);
   const [publicUrl, setPublicUrl] = useState<string>();
+  const [projectId, setProjectId] = useState<string>();
 
   const refresh = useCallback(async () => {
     const config = await cmsApi.config();
@@ -42,6 +46,7 @@ export const CmsPanel = (_props: { onClose: () => void }) => {
       return;
     }
     setPublicUrl(config.data.publicUrl);
+    setProjectId(config.data.projectId);
     const result = await cmsApi.listCollections();
     setLoad(
       result.ok
@@ -112,6 +117,16 @@ export const CmsPanel = (_props: { onClose: () => void }) => {
         onSettings={() =>
           setView({ view: "settings", collectionId: current.id })
         }
+        onAddList={
+          projectId && publicUrl
+            ? () => setView({ view: "addList", collectionId: current.id })
+            : undefined
+        }
+        onTemplatePage={
+          projectId && publicUrl
+            ? () => setView({ view: "templatePage", collectionId: current.id })
+            : undefined
+        }
       />
     );
   } else if (view.view === "item" && current) {
@@ -134,6 +149,22 @@ export const CmsPanel = (_props: { onClose: () => void }) => {
         }
         onDeleted={backToItems}
         onClose={backToItems}
+      />
+    );
+  } else if (
+    (view.view === "addList" || view.view === "templatePage") &&
+    current &&
+    canEditStructure(permit) &&
+    projectId &&
+    publicUrl
+  ) {
+    const BindView = view.view === "addList" ? AddListView : TemplatePageView;
+    body = (
+      <BindView
+        collection={current}
+        projectId={projectId}
+        publicUrl={publicUrl}
+        onClose={() => setView({ view: "items", collectionId: current.id })}
       />
     );
   } else if (view.view === "settings" && canEditStructure(permit)) {

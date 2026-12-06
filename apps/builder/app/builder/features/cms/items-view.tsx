@@ -26,6 +26,8 @@ type Props = {
   onOpen: (itemId: string) => void;
   onNew: () => void;
   onSettings: () => void;
+  onAddList?: () => void;
+  onTemplatePage?: () => void;
 };
 
 export const ItemsView = ({
@@ -39,6 +41,8 @@ export const ItemsView = ({
   onOpen,
   onNew,
   onSettings,
+  onAddList,
+  onTemplatePage,
 }: Props) => {
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -105,11 +109,23 @@ export const ItemsView = ({
           onChange={onLocaleChange}
         />
       </Flex>
-      {canEdit && (
-        <Flex css={{ padding: "0 8px 8px" }}>
-          <Button type="button" onClick={onNew}>
-            New item
-          </Button>
+      {(canEdit || canStructure) && (
+        <Flex gap="2" wrap="wrap" css={{ padding: "0 8px 8px" }}>
+          {canEdit && (
+            <Button type="button" onClick={onNew}>
+              New item
+            </Button>
+          )}
+          {canStructure && onAddList !== undefined && (
+            <Button type="button" color="neutral" onClick={onAddList}>
+              Add list to page
+            </Button>
+          )}
+          {canStructure && onTemplatePage !== undefined && (
+            <Button type="button" color="neutral" onClick={onTemplatePage}>
+              Create template page
+            </Button>
+          )}
         </Flex>
       )}
       <Separator />
