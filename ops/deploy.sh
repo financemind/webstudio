@@ -13,6 +13,23 @@ fi
 
 git pull --ff-only
 pnpm install --frozen-lockfile
+# Dump the database before migrations run (skipped on a first deploy), keep 5.
+mkdir -p ~/backups
+(
+  source "$here/lib.sh"
+  ops_backend_init
+  if [ -n "$(builder_compose ps --status running -q db 2>/dev/null)" ]; then
+    out=~/backups/webstudio-$(date -u +%Y%m%dT%H%M%SZ).sql.gz
+    builder_compose exec -T db sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' | gzip >"$out"
+    # pipefail covers pg_dump; an empty dump counts as a failure too.
+    [ -s "$out" ] || { rm -f "$out"; echo "Database backup failed" >&2; exit 1; }
+    echo "Database backed up to $out"
+    # shellcheck disable=SC2012
+    ls -1t ~/backups/webstudio-*.sql.gz | tail -n +6 | xargs -r rm -f
+  else
+    echo "Database not running; skipping backup (first deploy?)"
+  fi
+)
 "$here/backend-up.sh"
 prev="$(readlink apps/builder/build 2>/dev/null || true)"
 "$here/build.sh"
