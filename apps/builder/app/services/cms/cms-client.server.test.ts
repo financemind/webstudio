@@ -141,6 +141,9 @@ describe("createCmsClient url safety", () => {
     "api/x",
     "/users",
     "/api\\..\\x",
+    "/api/a/.\t./users",
+    "/api/a/.\n./users",
+    "/api/a b",
   ])("refuses %s", async (path) => {
     const f = okFetch();
     expect(await clientWith(f).request(project, path)).toEqual({
@@ -236,5 +239,37 @@ describe("createCmsClient responses", () => {
       status: 404,
       message: "stack trace here",
     });
+  });
+});
+
+describe("createCmsClient body reading", () => {
+  test("a timeout while reading the body is a 504", async () => {
+    const f = async () =>
+      ({
+        ok: true,
+        status: 200,
+        text: async () => {
+          throw new DOMException("t", "TimeoutError");
+        },
+      }) as unknown as Response;
+    expect((await clientWith(f).request(project, "/api/x")).status).toBe(504);
+  });
+});
+
+describe("getCmsEnv url rules", () => {
+  const base = { CMS_API_KEY: "a" };
+  test.each([
+    { CMS_INTERNAL_URL: "ftp://h/x" },
+    { CMS_INTERNAL_URL: "http://u:p@h:3001" },
+    {
+      CMS_INTERNAL_URL: "http://h:3001",
+      CMS_PUBLIC_URL: "javascript:alert(1)",
+    },
+    {
+      CMS_INTERNAL_URL: "http://h:3001",
+      CMS_PUBLIC_URL: "https://u:p@c.example",
+    },
+  ])("rejects %o", (extra) => {
+    expect(() => getCmsEnv({ ...base, ...extra })).toThrow(/CMS_/);
   });
 });

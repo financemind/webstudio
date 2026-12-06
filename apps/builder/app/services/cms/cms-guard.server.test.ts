@@ -186,6 +186,34 @@ describe("guardCms order and deny-by-default", () => {
   });
 });
 
+describe("guardCms createContext failures", () => {
+  const req = () => new Request(url(), { headers: sameOrigin });
+  test("UNAUTHORIZED errors and 401 responses give 401", async () => {
+    for (const err of [
+      Object.assign(new Error("x"), { code: "UNAUTHORIZED" }),
+      new Response("no", { status: 401 }),
+    ]) {
+      const d = deps({
+        createContext: async () => {
+          throw err;
+        },
+      });
+      expect(await statusOf(guardCms(req(), "view", d))).toBe(401);
+    }
+  });
+  test("other errors give 500 and log only the message", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const d = deps({
+      createContext: async () => {
+        throw new Error("db down");
+      },
+    });
+    expect(await statusOf(guardCms(req(), "view", d))).toBe(500);
+    expect(spy).toHaveBeenCalledWith("CMS authorization failed:", "db down");
+    spy.mockRestore();
+  });
+});
+
 describe("respond", () => {
   test("null data gives an empty 204", async () => {
     const r = respond({ ok: true, status: 200, data: null });

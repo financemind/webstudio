@@ -30,7 +30,7 @@ const buildUrl = (internalUrl: string, path: string): URL | undefined => {
   if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) {
     return undefined;
   }
-  if (DOT_SEGMENT.test(path)) {
+  if (/[\u0000-\u0020\u007f]/.test(path) || DOT_SEGMENT.test(path)) {
     return undefined;
   }
   try {
@@ -39,6 +39,7 @@ const buildUrl = (internalUrl: string, path: string): URL | undefined => {
     const url = new URL(basePath + path, base.origin);
     if (
       url.origin !== base.origin ||
+      url.pathname !== basePath + path.split(/[?#]/, 1)[0] ||
       !url.pathname.startsWith(`${basePath}/api/`)
     ) {
       return undefined;
@@ -94,6 +95,7 @@ export const createCmsClient = (
       body = init.body;
     }
     let response: Response;
+    let text: string;
     try {
       response = await fetchImpl(url.toString(), {
         method: init.method ?? "GET",
@@ -102,6 +104,7 @@ export const createCmsClient = (
         redirect: "error",
         signal: AbortSignal.timeout(init.body ? 60_000 : 15_000),
       });
+      text = await response.text();
     } catch (error) {
       const name = (error as { name?: string } | undefined)?.name;
       if (name === "TimeoutError" || name === "AbortError") {
@@ -117,7 +120,12 @@ export const createCmsClient = (
     if (response.ok && response.status === 204) {
       return { ok: true, status: 204, data: null as T };
     }
-    const parsed: unknown = await response.json().catch(() => undefined);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = undefined;
+    }
     if (response.ok) {
       if (parsed === undefined) {
         return {

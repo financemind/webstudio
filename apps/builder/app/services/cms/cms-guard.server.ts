@@ -56,7 +56,22 @@ export const guardCms = async (
   if (projectId === undefined) {
     throw fail(404, "Project not found");
   }
-  const context = await d.createContext(request);
+  let context: Awaited<ReturnType<CmsGuardDeps["createContext"]>>;
+  try {
+    context = await d.createContext(request);
+  } catch (error) {
+    const unauthorized =
+      (error instanceof Response && error.status === 401) ||
+      (error as { code?: string } | null)?.code === "UNAUTHORIZED";
+    if (unauthorized) {
+      throw fail(401, "Authentication required");
+    }
+    console.error(
+      "CMS authorization failed:",
+      error instanceof Error ? error.message : "unknown error"
+    );
+    throw fail(500, "Authorization failed");
+  }
   const type = context.authorization.type;
   if (type !== "user" && type !== "token") {
     throw fail(401, "Authentication required");
