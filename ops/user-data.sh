@@ -24,6 +24,17 @@ ws.__IPDASH__.sslip.io {
 	reverse_proxy 127.0.0.1:3000
 }
 
+cms.__IPDASH__.sslip.io {
+	encode gzip
+	@public path /api/public/* /api/media/file/*
+	handle @public {
+		reverse_proxy 127.0.0.1:3001
+	}
+	handle {
+		respond 404
+	}
+}
+
 https://*.__IPDASH__.sslip.io {
 	tls {
 		on_demand
