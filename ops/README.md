@@ -1,4 +1,4 @@
-# Running our Webstudio fork
+# Running Velvic (our Webstudio fork)
 
 Builder for Amin and Sonja on one EC2 (eu-north-1, instance `i-017f6d45a24954929`).
 Public at **https://ws.13-63-226-149.sslip.io** (Elastic IP `13.63.226.149`, Caddy with Let's Encrypt).
