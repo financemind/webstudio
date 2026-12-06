@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# One-off setup of a fresh Ubuntu 24.04 box. Idempotent. Run as ubuntu:
-#   curl -fsSL https://raw.githubusercontent.com/financemind/webstudio/main/ops/setup-server.sh | bash
+# One-off setup of a fresh Ubuntu 24.04 box. Idempotent. Run as user ubuntu, for example through SSM:
+#   sudo -u ubuntu -H bash -c 'curl -fsSL https://raw.githubusercontent.com/financemind/webstudio/main/ops/setup-server.sh | bash'
 set -euo pipefail
 
 main() {
@@ -37,7 +37,7 @@ main() {
   sudo cp "$dir/ops/webstudio-builder.service" /etc/systemd/system/
   sudo systemctl daemon-reload
   sudo systemctl enable webstudio-builder
-  echo "Setup done. Log out and back in (docker group), then run ops/new-env.sh and ops/deploy.sh"
+  echo "Setup done. Next: ops/new-env.sh, then ops/deploy.sh (as ubuntu)"
 }
 
 main "$@"

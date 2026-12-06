@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
-# EC2 user-data: join the tailnet with Tailscale SSH. The launch command
-# replaces __TS_AUTHKEY__ with a one-off, expiring auth key.
+# EC2 user-data: install Caddy as the public HTTPS front for the builder.
+# The launch command replaces __HOSTNAME__ with ws.<elastic-ip-with-dashes>.sslip.io.
+# Caddy gets a Let's Encrypt certificate on its own once ports 80/443 reach it.
 set -euo pipefail
-curl -fsSL https://tailscale.com/install.sh | sh
-tailscale up --authkey "__TS_AUTHKEY__" --ssh --hostname webstudio-builder
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y caddy
+cat >/etc/caddy/Caddyfile <<'EOF'
+__HOSTNAME__ {
+	encode gzip
+	reverse_proxy 127.0.0.1:3000
+}
+EOF
+systemctl enable caddy
+systemctl restart caddy
