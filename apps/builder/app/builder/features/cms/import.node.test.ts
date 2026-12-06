@@ -215,3 +215,39 @@ describe("skipped row numbers", () => {
     expect(rowsForImport(t, new Map()).skipped).toEqual([3]);
   });
 });
+
+describe("unique slugs and reference-aware batches", () => {
+  test("repeated slugs get -2, -3", () => {
+    const t = parseCsv("Name\nHej\nHej\nHej");
+    expect(rowsForImport(t, new Map()).rows.map((r) => r.slug)).toEqual([
+      "hej",
+      "hej-2",
+      "hej-3",
+    ]);
+  });
+  test("suffix respects the 48-char limit and avoids existing slugs", () => {
+    const long = "a".repeat(60);
+    const t = parseCsv(
+      `Name,Slug\nx,${long}\ny,${long}\nz,${"a".repeat(48)}-2`
+    );
+    const slugs = rowsForImport(t, new Map()).rows.map((r) => r.slug);
+    expect(slugs[0]).toBe("a".repeat(48));
+    expect(slugs[1]).toBe(`${"a".repeat(46)}-2`);
+    expect(slugs[1]!.length).toBeLessThanOrEqual(48);
+    expect(new Set(slugs).size).toBe(3);
+  });
+  test("batches split before reference tokens exceed the limit", () => {
+    const rows = [1, 2, 3].map((i) => ({
+      name: `n${i}`,
+      slug: `s${i}`,
+      values: { ref: "a;b;c", other: "x;y;z;w" },
+    }));
+    const refs = new Set(["ref"]);
+    expect(
+      batchRows(rows, 25, 1_800_000, refs, 7).map((b) => b.length)
+    ).toEqual([2, 1]);
+    expect(batchRows(rows, 25, 1_800_000, refs).map((b) => b.length)).toEqual([
+      3,
+    ]);
+  });
+});

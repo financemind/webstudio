@@ -18,6 +18,7 @@ import {
   distinctValues,
   planColumns,
   planProblems,
+  referenceTokens,
   rowsForImport,
   type ColumnPlan,
 } from "./import-model";
@@ -29,6 +30,8 @@ import {
   type FieldType,
   type Locale,
 } from "./types";
+
+const MAX_REFERENCE_TOKENS = 100;
 
 type Props = {
   collection: CmsCollection;
@@ -54,17 +57,19 @@ const choiceOf = (plan: ColumnPlan) =>
       : `new:${plan.type}`;
 
 export const ImportView = ({
-  collection,
+  collection: initial,
   collections,
   onDone,
   onClose,
 }: Props) => {
+  const [collection, setCollection] = useState(initial);
   const [table, setTable] = useState<CsvTable>();
   const [plans, setPlans] = useState<ColumnPlan[]>([]);
   const [locale, setLocale] = useState<Locale>("sv");
   const [error, setError] = useState<string>();
   const [progress, setProgress] = useState<Progress>();
   const [running, setRunning] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const stop = useRef(false);
   const fields = visibleFields(collection.fields);
   const choices = [
@@ -85,20 +90,25 @@ export const ImportView = ({
     setError(undefined);
     setProgress(undefined);
     if (file === undefined) return;
+    const fail = (message: string) => {
+      setTable(undefined);
+      setPlans([]);
+      setError(message);
+    };
     if (file.size > MAX_CSV_BYTES) {
-      setError("The file is larger than 5 MB");
+      fail("The file is larger than 5 MB");
       return;
     }
     try {
       const parsed = parseCsv(await file.text());
       if (columnIndex(parsed, "Name") < 0) {
-        setError('The CSV needs a "Name" column, as a Webflow CMS export has');
+        fail('The CSV needs a "Name" column, as a Webflow CMS export has');
         return;
       }
       setTable(parsed);
       setPlans(planColumns(parsed, collection));
     } catch (thrown) {
-      setError(
+      fail(
         thrown instanceof CsvError ? thrown.message : "Could not read the file"
       );
     }
@@ -132,9 +142,27 @@ export const ImportView = ({
       setError(problems.join(" "));
       return;
     }
+    const isReference = (plan: ColumnPlan) =>
+      plan.action === "new"
+        ? plan.type === "reference" || plan.type === "multiReference"
+        : plan.action === "existing" &&
+          ["reference", "multiReference"].includes(
+            collection.fields.find((f) => f.id === plan.fieldId)?.type ?? ""
+          );
+    for (const plan of plans.filter(isReference)) {
+      for (const [i, r] of table.rows.entries()) {
+        if (referenceTokens(r[plan.index]) > MAX_REFERENCE_TOKENS) {
+          setError(
+            `Row ${i + 2}, column "${plan.column}": more than ${MAX_REFERENCE_TOKENS} references in one cell.`
+          );
+          return;
+        }
+      }
+    }
     setError(undefined);
     setRunning(true);
     stop.current = false;
+    let saving = collection;
     const { fields: nextFields, fieldIdByIndex } = applyPlan(
       plans,
       collection.fields
@@ -148,13 +176,35 @@ export const ImportView = ({
         setRunning(false);
         return;
       }
+      saving = saved.data.doc;
+      setCollection(saving);
     }
+    // Later runs reuse the saved fields instead of creating new ones.
+    setPlans(
+      plans.map((plan): ColumnPlan => {
+        const fieldId = fieldIdByIndex.get(plan.index);
+        return plan.action === "new" && fieldId !== undefined
+          ? {
+              index: plan.index,
+              column: plan.column,
+              sample: plan.sample,
+              action: "existing",
+              fieldId,
+            }
+          : plan;
+      })
+    );
     const { rows, skipped } = rowsForImport(table, fieldIdByIndex);
     const hasImages = plans.some(
       (p) =>
         (p.action === "new" && p.type === "image") ||
         (p.action === "existing" &&
-          fields.find((f) => f.id === p.fieldId)?.type === "image")
+          saving.fields.find((f) => f.id === p.fieldId)?.type === "image")
+    );
+    const refFieldIds = new Set(
+      saving.fields
+        .filter((f) => f.type === "reference" || f.type === "multiReference")
+        .map((f) => f.id)
     );
     const state: Progress = {
       done: 0,
@@ -165,7 +215,12 @@ export const ImportView = ({
       messages: skipped.map((row) => `Row ${row}: no name, skipped`),
     };
     setProgress({ ...state });
-    for (const batch of batchRows(rows, hasImages ? 10 : 25)) {
+    for (const batch of batchRows(
+      rows,
+      hasImages ? 10 : 25,
+      undefined,
+      refFieldIds
+    )) {
       if (stop.current) {
         state.messages.push("Stopped.");
         break;
@@ -189,6 +244,7 @@ export const ImportView = ({
       setProgress({ ...state, messages: [...state.messages] });
     }
     setRunning(false);
+    setStopping(false);
   };
 
   return (
@@ -217,7 +273,11 @@ export const ImportView = ({
             type="file"
             accept=".csv,text/csv"
             disabled={running}
-            onChange={(event) => onFile(event.target.files?.[0])}
+            onChange={async (event) => {
+              const input = event.target;
+              await onFile(input.files?.[0]);
+              input.value = "";
+            }}
           />
           {table !== undefined && (
             <>
@@ -226,6 +286,7 @@ export const ImportView = ({
                 <Select<Locale>
                   options={["sv", "en"]}
                   value={locale}
+                  disabled={running}
                   onChange={setLocale}
                 />
               </Flex>
@@ -294,10 +355,16 @@ export const ImportView = ({
                 <Button
                   type="button"
                   color="neutral"
-                  onClick={() => (stop.current = true)}
+                  disabled={stopping}
+                  onClick={() => {
+                    stop.current = true;
+                    setStopping(true);
+                  }}
                 >
-                  Stop after this batch
+                  {stopping ? "Stopping…" : "Stop after this batch"}
                 </Button>
+              ) : collection.archived === true ? (
+                <Text color="destructive">This collection is archived</Text>
               ) : (
                 <Button type="button" onClick={run}>
                   Save fields and import
@@ -314,6 +381,11 @@ export const ImportView = ({
                 {progress.done} / {progress.total}: {progress.created} new,{" "}
                 {progress.updated} updated, {progress.failed} failed
               </Text>
+              {progress.messages.length > 200 && (
+                <Text color="subtle">
+                  …and {progress.messages.length - 200} more
+                </Text>
+              )}
               {progress.messages.slice(0, 200).map((message, i) => (
                 <Text key={i} color="subtle">
                   {message}

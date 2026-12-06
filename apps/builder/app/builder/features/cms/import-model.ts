@@ -227,10 +227,21 @@ export const rowsForImport = (
   const slugIndex = columnIndex(table, "Slug");
   const rows: ImportRow[] = [];
   const skipped: number[] = [];
+  const used = new Set<string>();
+  const unique = (base: string) => {
+    let slug = base;
+    for (let n = 2; used.has(slug); n++) {
+      slug = `${base.slice(0, 48 - `-${n}`.length).replace(/-+$/, "")}-${n}`;
+    }
+    used.add(slug);
+    return slug;
+  };
   table.rows.forEach((r, i) => {
     const name = (r[nameIndex] ?? "").trim();
-    const slug = slugify((slugIndex >= 0 ? (r[slugIndex] ?? "") : "") || name);
-    if (name === "" || slug === "") {
+    const baseSlug = slugify(
+      (slugIndex >= 0 ? (r[slugIndex] ?? "") : "") || name
+    );
+    if (name === "" || baseSlug === "") {
       // Spreadsheet row number: the header is row 1, so data row i is i + 2.
       // Quoted values may span lines, so this is not a file line number.
       skipped.push(i + 2);
@@ -243,31 +254,45 @@ export const rowsForImport = (
         values[fieldId] = value;
       }
     }
-    rows.push({ name: name.slice(0, 500), slug, values });
+    rows.push({ name: name.slice(0, 500), slug: unique(baseSlug), values });
   });
   return { rows, skipped };
 };
 
+export const referenceTokens = (value: string | undefined) =>
+  value === undefined || value.trim() === "" ? 0 : value.split(";").length;
+
 export const batchRows = (
   rows: ImportRow[],
   maxRows = 25,
-  maxBytes = 1_800_000
+  maxBytes = 1_800_000,
+  refFieldIds: ReadonlySet<string> = new Set(),
+  maxRefTokens = 2000
 ): ImportRow[][] => {
   const batches: ImportRow[][] = [];
   let current: ImportRow[] = [];
   let bytes = 0;
+  let tokens = 0;
   for (const row of rows) {
     const size = JSON.stringify(row).length;
+    let rowTokens = 0;
+    for (const id of refFieldIds) {
+      rowTokens += referenceTokens(row.values[id]);
+    }
     if (
       current.length > 0 &&
-      (current.length >= maxRows || bytes + size > maxBytes)
+      (current.length >= maxRows ||
+        bytes + size > maxBytes ||
+        tokens + rowTokens > maxRefTokens)
     ) {
       batches.push(current);
       current = [];
       bytes = 0;
+      tokens = 0;
     }
     current.push(row);
     bytes += size;
+    tokens += rowTokens;
   }
   if (current.length > 0) {
     batches.push(current);

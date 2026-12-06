@@ -179,7 +179,10 @@ export const CmsPanel = (_props: { onClose: () => void }) => {
           setRefreshKey((k) => k + 1);
           setView({ view: "items", collectionId: current.id });
         }}
-        onClose={() => setView({ view: "settings", collectionId: current.id })}
+        onClose={async () => {
+          await refresh();
+          setView({ view: "settings", collectionId: current.id });
+        }}
       />
     );
   } else if (view.view === "settings" && canEditStructure(permit)) {
