@@ -37,7 +37,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     form = await new Request(request.url, {
       method: "POST",
       headers: { "content-type": contentType },
-      body: bytes,
+      body: bytes.buffer as ArrayBuffer,
     }).formData();
   } catch {
     return fail(400, "Invalid form data");

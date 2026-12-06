@@ -388,12 +388,8 @@ describe("cms routes", () => {
       locale: "de",
     });
     expect(bad.status).toBe(400);
-    const payload = await bad.json();
-    expect(payload.errors.map((e: { path: string }) => e.path)).toEqual([
-      "type",
-      "at",
-      "locale",
-    ]);
+    const payload = (await bad.json()) as { errors: Array<{ path: string }> };
+    expect(payload.errors.map((e) => e.path)).toEqual(["type", "at", "locale"]);
     expect((await post({ type: "publish", at: "garbage" })).status).toBe(400);
     expect(request).not.toHaveBeenCalled();
   });
