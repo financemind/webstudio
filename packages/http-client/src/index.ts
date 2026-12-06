@@ -1726,6 +1726,10 @@ export const integrateRuntimeUi = runtimeProjectMutation(
   "integrate-runtime-ui"
 );
 
+export const createCmsTemplatePage = runtimeProjectMutation(
+  "create-cms-template-page"
+);
+
 export const updateAsset = runtimeProjectMutation("update-asset");
 
 export const addAsset = runtimeProjectMutation("add-asset");
