@@ -26,8 +26,6 @@ CSS Transitions work best for:
 - Color changes
 - Simple transforms (scale, rotate)
 
-For complex, multi-step animations or scroll-driven effects, use the Animation Group component instead.
-
 ---
 
 ## Related
