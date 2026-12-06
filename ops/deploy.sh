@@ -14,9 +14,20 @@ fi
 git pull --ff-only
 pnpm install --frozen-lockfile
 "$here/backend-up.sh"
+prev="$(readlink apps/builder/build 2>/dev/null || true)"
 "$here/build.sh"
 sudo systemctl restart webstudio-builder
 ops_load_env
+# Put the previous build back when the new one does not serve.
+fail() {
+  echo "$1" >&2
+  if [ -n "$prev" ]; then
+    ln -sfn "$prev" apps/builder/build
+    sudo systemctl restart webstudio-builder
+    echo "Rolled back to $prev" >&2
+  fi
+  exit 1
+}
 # Poll /login every 3 s for up to 90 s; succeed on the first 200.
 for _ in $(seq 1 30); do
   code="$(curl -s -H 'Sec-Fetch-Mode: navigate' -o /dev/null -w '%{http_code}' "http://localhost:${PORT}/login" || true)"
@@ -24,18 +35,15 @@ for _ in $(seq 1 30); do
     # /login alone does not prove the UI works: also fetch one built asset.
     asset="$(curl -s -H 'Sec-Fetch-Mode: navigate' "http://localhost:${PORT}/login" | grep -o '/assets/[^"]*\.js' | head -n 1 || true)"
     if [ -z "$asset" ]; then
-      echo "No /assets/*.js URL found in the /login HTML; see: journalctl -u webstudio-builder -n 100" >&2
-      exit 1
+      fail "No /assets/*.js URL found in the /login HTML; see: journalctl -u webstudio-builder -n 100"
     fi
     acode="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:${PORT}${asset}" || true)"
     if [ "$acode" != 200 ]; then
-      echo "Asset ${asset} returned ${acode:-none}; see: journalctl -u webstudio-builder -n 100" >&2
-      exit 1
+      fail "Asset ${asset} returned ${acode:-none}; see: journalctl -u webstudio-builder -n 100"
     fi
     echo "Deployed $(git rev-parse --short HEAD)"
     exit 0
   fi
   sleep 3
 done
-echo "Builder did not answer 200 on /login within 90 s (last: ${code:-none}); see: journalctl -u webstudio-builder -n 100" >&2
-exit 1
+fail "Builder did not answer 200 on /login within 90 s (last: ${code:-none}); see: journalctl -u webstudio-builder -n 100"
