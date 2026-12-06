@@ -15,6 +15,7 @@ import {
   applyPlan,
   batchRows,
   columnIndex,
+  defaultLocalized,
   distinctValues,
   planColumns,
   planProblems,
@@ -128,7 +129,7 @@ export const ImportView = ({
         ...base,
         action: "new",
         type,
-        localized: LOCALIZABLE.has(type),
+        localized: defaultLocalized(type),
         ...(type === "option" && table
           ? { options: distinctValues(table, p.index) }
           : {}),

@@ -5,6 +5,7 @@ import {
   applyPlan,
   batchRows,
   columnIndex,
+  defaultLocalized,
   distinctValues,
   inferType,
   planColumns,
@@ -109,7 +110,7 @@ describe("mapping", () => {
       options: ["Press", "Report"],
       localized: false,
     });
-    expect(plans[2]).toMatchObject({ type: "image", localized: true });
+    expect(plans[2]).toMatchObject({ type: "image", localized: false });
     expect(plans[0]).toMatchObject({ sample: "Short" });
   });
 
@@ -126,12 +127,24 @@ describe("mapping", () => {
       ["cover", "image"],
     ]);
     expect(fields[1]!.options).toEqual(["Press", "Report"]);
-    expect(fields[2]!.localized).toBe(true);
+    expect(fields[2]!.localized).toBeFalsy();
     expect(Object.fromEntries(fieldIdByIndex)).toEqual({
       4: "t",
       5: "new-1",
       6: "new-2",
     });
+  });
+
+  test("only text fields default to localized", () => {
+    expect(defaultLocalized("plainText")).toBe(true);
+    expect(defaultLocalized("richText")).toBe(true);
+    expect(defaultLocalized("image")).toBe(false);
+    expect(defaultLocalized("link")).toBe(false);
+    expect(defaultLocalized("number")).toBe(false);
+    const t = parseCsv("Name,Body,Link\nA,<p>x</p>,https://example.com/a");
+    const plans = planColumns(t, collection);
+    expect(plans[0]).toMatchObject({ type: "richText", localized: true });
+    expect(plans[1]).toMatchObject({ type: "link", localized: false });
   });
 
   test("problems: reference without target, a field mapped twice", () => {
@@ -182,6 +195,17 @@ describe("mapping", () => {
       { name: "b", slug: "b", values: { x: "y".repeat(100) } },
     ];
     expect(batchRows(big, 25, 150).map((b) => b.length)).toEqual([1, 1]);
+  });
+
+  test("batches are sized in UTF-8 bytes, not characters", () => {
+    const row = { name: "a", slug: "a", values: { x: "å".repeat(100) } };
+    const chars = JSON.stringify(row).length;
+    const bytes = new TextEncoder().encode(JSON.stringify(row)).length;
+    expect(bytes).toBeGreaterThan(chars);
+    // Two rows fit by character count but not by bytes.
+    const rows = [row, { ...row, slug: "b" }];
+    expect(batchRows(rows, 25, chars * 2).map((b) => b.length)).toEqual([1, 1]);
+    expect(batchRows(rows, 25, bytes * 2).map((b) => b.length)).toEqual([2]);
   });
 });
 

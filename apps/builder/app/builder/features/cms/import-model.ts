@@ -112,6 +112,11 @@ export const distinctValues = (table: CsvTable, index: number, max = 50) =>
     .sort((a, b) => a.localeCompare(b))
     .slice(0, max);
 
+// Spec: "Localized defaults to on for text types". Images and links stay shared,
+// because the CMS refuses to change localization once items exist.
+export const defaultLocalized = (type: FieldType): boolean =>
+  type === "plainText" || type === "richText";
+
 export const planColumns = (
   table: CsvTable,
   collection: CmsCollection
@@ -149,7 +154,7 @@ export const planColumns = (
       sample,
       action: "new",
       type,
-      localized: LOCALIZABLE.has(type),
+      localized: defaultLocalized(type),
       ...(options === undefined ? {} : { options }),
     });
   });
@@ -262,6 +267,9 @@ export const rowsForImport = (
 export const referenceTokens = (value: string | undefined) =>
   value === undefined || value.trim() === "" ? 0 : value.split(";").length;
 
+const encoder = new TextEncoder();
+
+// The server caps the request body in bytes, so size by UTF-8 bytes, not characters.
 export const batchRows = (
   rows: ImportRow[],
   maxRows = 25,
@@ -274,7 +282,7 @@ export const batchRows = (
   let bytes = 0;
   let tokens = 0;
   for (const row of rows) {
-    const size = JSON.stringify(row).length;
+    const size = encoder.encode(JSON.stringify(row)).length;
     let rowTokens = 0;
     for (const id of refFieldIds) {
       rowTokens += referenceTokens(row.values[id]);
