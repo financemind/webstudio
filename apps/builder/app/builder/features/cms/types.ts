@@ -41,6 +41,8 @@ export type CmsItem = {
   name?: string;
   slug?: string;
   _status?: "draft" | "published";
+  // whether a published version is live (a draft read hides this in _status)
+  publishedStatus?: "draft" | "published";
   updatedAt?: string;
   localizedData?: Record<string, unknown>;
   sharedData?: Record<string, unknown>;

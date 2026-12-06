@@ -12,6 +12,7 @@ import {
 } from "@webstudio-is/design-system";
 import { GearIcon } from "@webstudio-is/icons";
 import { cmsApi, type List } from "./api";
+import { isLive, statusLabel } from "./model";
 import type { CmsCollection, CmsItem, Locale } from "./types";
 
 type Props = {
@@ -144,8 +145,8 @@ export const ItemsView = ({
                     : ""}
                 </Text>
               </Flex>
-              <Text color={item._status === "published" ? "success" : "subtle"}>
-                {item._status === "published" ? "Published" : "Draft"}
+              <Text color={isLive(item) ? "success" : "subtle"}>
+                {statusLabel(item)}
               </Text>
             </Flex>
           ))}

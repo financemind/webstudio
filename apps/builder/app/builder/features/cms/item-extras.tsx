@@ -106,17 +106,19 @@ export const ItemSchedule = ({
 
 export const ItemHistory = ({
   itemId,
+  locale,
   canRestore,
   onRestored,
 }: {
   itemId: string;
+  locale: Locale;
   canRestore: boolean;
   onRestored: () => void;
 }) => {
   const [versions, setVersions] = useState<ItemVersion[]>();
   useEffect(() => {
     let cancelled = false;
-    cmsApi.listVersions(itemId).then((result) => {
+    cmsApi.listVersions(itemId, locale).then((result) => {
       if (cancelled === false && result.ok) {
         setVersions(result.data.docs);
       }
@@ -124,7 +126,7 @@ export const ItemHistory = ({
     return () => {
       cancelled = true;
     };
-  }, [itemId]);
+  }, [itemId, locale]);
 
   const restore = async (versionId: string) => {
     if (window.confirm("Restore this version as a draft?") === false) {

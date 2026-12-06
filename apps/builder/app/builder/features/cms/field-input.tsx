@@ -13,7 +13,7 @@ import {
 import { cmsApi } from "./api";
 import { RichTextEditor } from "./rich-text-editor";
 import { NONE_VALUE, isoToLocalInput, localInputToIso } from "./model";
-import type { CmsCollection, FieldDefinition } from "./types";
+import type { CmsCollection, FieldDefinition, Locale } from "./types";
 
 type Props = {
   field: FieldDefinition;
@@ -21,6 +21,8 @@ type Props = {
   onChange: (value: unknown) => void;
   error?: string;
   collections: CmsCollection[];
+  locale: Locale;
+  publicUrl?: string;
   disabled?: boolean;
   onBusyChange?: (busy: boolean) => void;
 };
@@ -34,7 +36,8 @@ const asString = (v: unknown) => (typeof v === "string" ? v : "");
 
 const useRefOptions = (
   collectionId: string | undefined,
-  selected: string[]
+  selected: string[],
+  locale: Locale
 ): RefOption[] => {
   const [options, setOptions] = useState<RefOption[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -43,7 +46,7 @@ const useRefOptions = (
       return;
     }
     let cancelled = false;
-    cmsApi.listItems(collectionId, "sv", 1, undefined, 100).then((result) => {
+    cmsApi.listItems(collectionId, locale, 1, undefined, 100).then((result) => {
       if (cancelled || result.ok === false) {
         return;
       }
@@ -58,7 +61,7 @@ const useRefOptions = (
     return () => {
       cancelled = true;
     };
-  }, [collectionId]);
+  }, [collectionId, locale]);
   // a selected id beyond the first 100 items stays visible, labelled with its id
   const missing = (loaded ? selected : [])
     .filter((id) => options.some((o) => o.id === id) === false)
@@ -71,7 +74,11 @@ const ImageInput = ({
   onChange,
   disabled,
   onBusyChange,
-}: Pick<Props, "value" | "onChange" | "disabled" | "onBusyChange">) => {
+  publicUrl,
+}: Pick<
+  Props,
+  "value" | "onChange" | "disabled" | "onBusyChange" | "publicUrl"
+>) => {
   const [busy, setBusyState] = useState(false);
   const notify = useRef(onBusyChange);
   notify.current = onBusyChange;
@@ -101,7 +108,16 @@ const ImageInput = ({
     <Flex direction="column" gap="2">
       {id !== "" && (
         <Flex gap="2" align="center">
-          <Text truncate>{name ?? id}</Text>
+          {name !== undefined && publicUrl !== undefined && (
+            <img
+              alt=""
+              src={`${publicUrl}/api/media/file/${encodeURIComponent(name)}`}
+              style={{ width: 48, height: 48, objectFit: "cover" }}
+            />
+          )}
+          <Text truncate>
+            {name !== undefined ? name : `Image selected (${id})`}
+          </Text>
           <Button
             type="button"
             color="ghost"
@@ -135,7 +151,8 @@ const ReferenceInput = ({
   onChange,
   disabled,
   multi,
-}: Pick<Props, "field" | "value" | "onChange" | "disabled"> & {
+  locale,
+}: Pick<Props, "field" | "value" | "onChange" | "disabled" | "locale"> & {
   multi: boolean;
 }) => {
   const selectedIds = multi
@@ -145,7 +162,7 @@ const ReferenceInput = ({
     : asString(value) === ""
       ? []
       : [asString(value)];
-  const options = useRefOptions(field.refCollectionId, selectedIds);
+  const options = useRefOptions(field.refCollectionId, selectedIds, locale);
   if (multi === false) {
     const choices: Choice[] = [
       NONE,
@@ -227,6 +244,8 @@ const control = ({
   onChange,
   disabled,
   onBusyChange,
+  locale,
+  publicUrl,
 }: Props): ReactNode => {
   switch (field.type) {
     case "plainText":
@@ -302,6 +321,7 @@ const control = ({
           onChange={onChange}
           disabled={disabled}
           onBusyChange={onBusyChange}
+          publicUrl={publicUrl}
         />
       );
     case "reference":
@@ -312,6 +332,7 @@ const control = ({
           value={value}
           onChange={onChange}
           disabled={disabled}
+          locale={locale}
           multi={field.type === "multiReference"}
         />
       );

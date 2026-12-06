@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { lazy, Suspense, useRef, type ReactNode } from "react";
 import {
   cssVar,
   Kbd,
@@ -52,7 +52,17 @@ import { PagesPanel } from "~/builder/features/pages";
 import { NavigatorPanel } from "~/builder/features/navigator";
 import { AssetsPanel } from "~/builder/features/assets";
 import { MarketplacePanel } from "~/builder/features/marketplace";
-import { CmsPanel } from "~/builder/features/cms";
+// loaded on demand so the rich text editor (Lexical) stays out of the main builder chunk
+const LazyCmsPanel = lazy(() =>
+  import("~/builder/features/cms").then((module) => ({
+    default: module.CmsPanel,
+  }))
+);
+const CmsPanel = (props: { onClose: () => void }) => (
+  <Suspense fallback={<Text css={{ padding: 12 }}>Loading…</Text>}>
+    <LazyCmsPanel {...props} />
+  </Suspense>
+);
 import type { SidebarPanelName } from "./types";
 
 const none = { Panel: () => null };

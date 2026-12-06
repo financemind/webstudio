@@ -33,6 +33,7 @@ export const CmsPanel = (_props: { onClose: () => void }) => {
   const [view, setView] = useState<View>({ view: "collections" });
   const [locale, setLocale] = useState<Locale>("sv");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [publicUrl, setPublicUrl] = useState<string>();
 
   const refresh = useCallback(async () => {
     const config = await cmsApi.config();
@@ -40,6 +41,7 @@ export const CmsPanel = (_props: { onClose: () => void }) => {
       setLoad({ state: "error", error: config.error });
       return;
     }
+    setPublicUrl(config.data.publicUrl);
     const result = await cmsApi.listCollections();
     setLoad(
       result.ok
@@ -126,6 +128,7 @@ export const CmsPanel = (_props: { onClose: () => void }) => {
         onLocaleChange={setLocale}
         permit={permit}
         collections={collections}
+        publicUrl={publicUrl}
         onSaved={(itemId) =>
           setView({ view: "item", collectionId: current.id, itemId })
         }

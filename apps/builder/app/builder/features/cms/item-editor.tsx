@@ -20,7 +20,9 @@ import {
   canEditStructure,
   errorsByField,
   formFromItem,
+  isLive,
   itemWriteFromForm,
+  statusLabel,
   visibleFields,
   type ItemForm,
 } from "./model";
@@ -33,6 +35,7 @@ type Props = {
   onLocaleChange: (locale: Locale) => void;
   permit: AuthPermit;
   collections: CmsCollection[];
+  publicUrl: string | undefined;
   onSaved: (itemId: string) => void;
   onDeleted: () => void;
   onClose: () => void;
@@ -47,6 +50,7 @@ export const ItemEditor = ({
   onLocaleChange,
   permit,
   collections,
+  publicUrl,
   onSaved,
   onDeleted,
   onClose,
@@ -144,7 +148,11 @@ export const ItemEditor = ({
     setBusy(true);
     setErrors({});
     setBanner(undefined);
-    const write = itemWriteFromForm(form, collection.fields, item);
+    // unpublishing never carries unsaved form edits
+    const write =
+      mode === "unpublish"
+        ? {}
+        : itemWriteFromForm(form, collection.fields, item);
     if (itemId === undefined) {
       const result = await cmsApi.createItem(locale, {
         cmsCollection: collection.id,
@@ -248,7 +256,7 @@ export const ItemEditor = ({
         </Button>
         <Text variant="labels">
           {itemId === undefined ? "New item" : form.name || "Untitled"}
-          {item?._status !== undefined ? ` · ${item._status}` : ""}
+          {item !== undefined ? ` · ${statusLabel(item)}` : ""}
         </Text>
         <Select<Locale>
           options={["sv", "en"]}
@@ -303,6 +311,8 @@ export const ItemEditor = ({
                   value={form.values[field.id]}
                   error={errors[field.id]}
                   collections={collections}
+                  locale={locale}
+                  publicUrl={publicUrl}
                   disabled={inputsDisabled}
                   onChange={(value) => setValue(field.id, value)}
                   onBusyChange={(isBusy) =>
@@ -326,7 +336,7 @@ export const ItemEditor = ({
                     <>
                       {action("Save draft", () => save("draft"), "neutral")}
                       {action("Publish", () => save("publish"))}
-                      {item?._status === "published" &&
+                      {isLive(item) &&
                         action("Unpublish", () => save("unpublish"), "neutral")}
                       {action("Delete", remove, "destructive")}
                     </>
@@ -340,6 +350,7 @@ export const ItemEditor = ({
                 <ItemHistory
                   key={loadKey}
                   itemId={itemId}
+                  locale={locale}
                   canRestore={editable && busy === false}
                   onRestored={reload}
                 />

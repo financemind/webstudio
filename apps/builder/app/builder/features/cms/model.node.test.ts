@@ -10,7 +10,9 @@ import {
   itemWriteFromForm,
   newField,
   bannerFrom,
+  isLive,
   isoToLocalInput,
+  statusLabel,
   isSafeLinkUrl,
   localInputToIso,
   slugify,
@@ -192,5 +194,24 @@ describe("helpers", () => {
     expect(bannerFrom({ message: "m" }, { _form: "f" })).toBe("f");
     expect(bannerFrom({ message: "m" }, {})).toBe("m");
     expect(bannerFrom({ message: "m" }, { name: "x" })).toBeUndefined();
+  });
+  test("statusLabel and isLive use publishedStatus over the draft status", () => {
+    const live = {
+      id: "1",
+      _status: "draft" as const,
+      publishedStatus: "published" as const,
+    };
+    expect(statusLabel(live)).toBe("Published · unpublished changes");
+    expect(isLive(live)).toBe(true);
+    expect(statusLabel({ ...live, _status: "published" })).toBe("Published");
+    expect(
+      statusLabel({ id: "1", _status: "draft", publishedStatus: "draft" })
+    ).toBe("Draft");
+    expect(
+      isLive({ id: "1", _status: "draft", publishedStatus: "draft" })
+    ).toBe(false);
+    // older responses without publishedStatus fall back to _status
+    expect(statusLabel({ id: "1", _status: "published" })).toBe("Published");
+    expect(isLive(undefined)).toBe(false);
   });
 });

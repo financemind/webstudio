@@ -205,3 +205,16 @@ export const bannerFrom = (
 
 /** Sentinel the Select uses for "nothing chosen", since Radix rejects an empty-string item value. */
 export const NONE_VALUE = "__none__";
+
+/** Whether a published version of the item is live. */
+export const isLive = (item: CmsItem | undefined): boolean =>
+  item?.publishedStatus === "published" ||
+  (item?.publishedStatus === undefined && item?._status === "published");
+
+/** Status text for lists and the editor header. */
+export const statusLabel = (item: CmsItem | undefined): string =>
+  isLive(item)
+    ? item?._status === "draft"
+      ? "Published · unpublished changes"
+      : "Published"
+    : "Draft";

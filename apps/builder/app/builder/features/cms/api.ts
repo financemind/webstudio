@@ -127,8 +127,10 @@ export const cmsApi = {
     ),
   deleteItem: (id: string) =>
     call<unknown>(`/rest/cms/items/${e(id)}`, send("DELETE")),
-  listVersions: (id: string) =>
-    call<List<ItemVersion>>(`/rest/cms/items/${e(id)}/versions`),
+  listVersions: (id: string, locale: Locale) =>
+    call<List<ItemVersion>>(
+      `/rest/cms/items/${e(id)}/versions?${q({ locale })}`
+    ),
   restoreVersion: (id: string, versionId: string) =>
     call<unknown>(
       `/rest/cms/items/${e(id)}/versions/${e(versionId)}`,
