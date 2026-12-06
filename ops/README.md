@@ -67,6 +67,12 @@ aws ec2 create-snapshot --region eu-north-1 --volume-id $(aws ec2 describe-insta
 `git fetch upstream && git merge upstream/main`, then `ops/test.sh`, `pnpm dev` locally, push, deploy.
 Our changes to upstream code: `apps/builder/vite.config.ts` (`WEBSTUDIO_SELF_HOSTED`, `WEBSTUDIO_BUILD_DIR`). Read `apps/builder/backend/lib.sh` for changes: our `ops/` scripts call its functions.
 
+## CMS
+
+The builder has a CMS tab in the left sidebar. The panel calls `/rest/cms/*` on the project host. The builder server calls Payload at `CMS_INTERNAL_URL` with `CMS_API_KEY` plus the `x-velvic-project` header (the key never reaches the browser). Without `CMS_INTERNAL_URL` the routes answer 404 and the panel says "CMS is not configured". The builder refuses to start if `CMS_INTERNAL_URL` is set and `CMS_API_KEY` is empty. The backend runbook is in financemind/velvic-cms `ops/README.md`.
+
+Permits: view reads, edit works with items (create, save, publish, schedule, media), build edits collections and fields, admin hard-deletes a collection.
+
 ## Not set up on purpose
 
 Publishing, CI, S3, email, offsite backups (only the local dumps above and EBS snapshots), client access. Client access would need OAuth with an allowlist and publishing this fork's source (AGPL §13).
