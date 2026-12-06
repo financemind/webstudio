@@ -8,9 +8,17 @@ export const getCmsEnv = (
   if (!internalUrl) {
     return undefined;
   }
+  try {
+    new URL(internalUrl);
+  } catch {
+    throw new Error("CMS_INTERNAL_URL is not a valid URL");
+  }
   const apiKey = env.CMS_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("CMS_INTERNAL_URL is set but CMS_API_KEY is missing");
+  }
+  if (!/^[\x21-\x7e]+$/.test(apiKey)) {
+    throw new Error("CMS_API_KEY contains invalid characters");
   }
   return {
     internalUrl: internalUrl.replace(/\/+$/, ""),

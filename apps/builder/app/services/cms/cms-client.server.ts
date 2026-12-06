@@ -23,6 +23,32 @@ type PayloadErrorBody = {
   }>;
 };
 
+const DOT_SEGMENT = /(^|\/)(\.|%2e)(\.|%2e)(\/|\?|#|$)/i;
+
+/** Build a URL under `<internalUrl>/api/` or return undefined if the path escapes it. */
+const buildUrl = (internalUrl: string, path: string): URL | undefined => {
+  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) {
+    return undefined;
+  }
+  if (DOT_SEGMENT.test(path)) {
+    return undefined;
+  }
+  try {
+    const base = new URL(internalUrl);
+    const basePath = base.pathname.replace(/\/+$/, "");
+    const url = new URL(basePath + path, base.origin);
+    if (
+      url.origin !== base.origin ||
+      !url.pathname.startsWith(`${basePath}/api/`)
+    ) {
+      return undefined;
+    }
+    return url;
+  } catch {
+    return undefined;
+  }
+};
+
 const toErrors = (body: PayloadErrorBody): CmsFieldError[] =>
   (body.errors?.[0]?.data?.errors ?? []).map((e) => ({
     path: e.path ?? "",
@@ -41,7 +67,16 @@ export const createCmsClient = (
     if (!UUID.test(projectId)) {
       return { ok: false, status: 400, message: "Invalid project", errors: [] };
     }
-    const url = new URL(path, `${env.internalUrl}/`);
+    const target = buildUrl(env.internalUrl, path);
+    if (target === undefined) {
+      return {
+        ok: false,
+        status: 400,
+        message: "Invalid CMS path",
+        errors: [],
+      };
+    }
+    const url = target;
     for (const [key, value] of Object.entries(init.query ?? {})) {
       if (value !== undefined) {
         url.searchParams.set(key, String(value));
@@ -64,13 +99,51 @@ export const createCmsClient = (
         method: init.method ?? "GET",
         headers,
         body,
+        redirect: "error",
+        signal: AbortSignal.timeout(init.body ? 60_000 : 15_000),
       });
-    } catch {
+    } catch (error) {
+      const name = (error as { name?: string } | undefined)?.name;
+      if (name === "TimeoutError" || name === "AbortError") {
+        return {
+          ok: false,
+          status: 504,
+          message: "CMS timed out",
+          errors: [],
+        };
+      }
       return { ok: false, status: 503, message: "CMS is offline", errors: [] };
+    }
+    if (response.ok && response.status === 204) {
+      return { ok: true, status: 204, data: null as T };
     }
     const parsed: unknown = await response.json().catch(() => undefined);
     if (response.ok) {
+      if (parsed === undefined) {
+        return {
+          ok: false,
+          status: 502,
+          message: "Invalid CMS response",
+          errors: [],
+        };
+      }
       return { ok: true, status: response.status, data: parsed as T };
+    }
+    if (response.status === 401 || response.status === 403) {
+      return {
+        ok: false,
+        status: 502,
+        message: "CMS rejected the service key",
+        errors: [],
+      };
+    }
+    if (response.status >= 500) {
+      return {
+        ok: false,
+        status: response.status,
+        message: `CMS error ${response.status}`,
+        errors: [],
+      };
     }
     const errorBody = (parsed ?? {}) as PayloadErrorBody;
     return {

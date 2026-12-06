@@ -109,3 +109,132 @@ describe("createCmsClient", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
+
+describe("getCmsEnv validation", () => {
+  test("rejects a key with spaces or control characters without echoing it", () => {
+    const run = () =>
+      getCmsEnv({
+        CMS_INTERNAL_URL: "http://127.0.0.1:3001",
+        CMS_API_KEY: "sec ret\n",
+      });
+    expect(run).toThrow(/CMS_API_KEY/);
+    expect(run).not.toThrow(/sec ret/);
+  });
+  test("rejects an unparseable internal url", () => {
+    expect(() =>
+      getCmsEnv({ CMS_INTERNAL_URL: "not a url", CMS_API_KEY: "a" })
+    ).toThrow(/CMS_INTERNAL_URL/);
+  });
+});
+
+const okFetch = () => vi.fn(async () => Response.json({}));
+const clientWith = (f: unknown, e = env) =>
+  createCmsClient(e, f as unknown as typeof fetch);
+
+describe("createCmsClient url safety", () => {
+  test.each([
+    "//evil/x",
+    "/api/a/../../users",
+    "/api/%2e%2e/users",
+    "/api/%2E%2E/users",
+    "https://evil/api/x",
+    "api/x",
+    "/users",
+    "/api\\..\\x",
+  ])("refuses %s", async (path) => {
+    const f = okFetch();
+    expect(await clientWith(f).request(project, path)).toEqual({
+      ok: false,
+      status: 400,
+      message: "Invalid CMS path",
+      errors: [],
+    });
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  test("keeps a path prefix of the internal url", async () => {
+    const f = okFetch();
+    const c = clientWith(f, { ...env, internalUrl: "http://h:3001/cms" });
+    await c.request(project, "/api/x");
+    expect((f.mock.calls[0] as unknown as [string])[0]).toBe(
+      "http://h:3001/cms/api/x"
+    );
+    expect((await c.request(project, "/other/x")).status).toBe(400);
+  });
+});
+
+describe("createCmsClient transport", () => {
+  test("uses redirect error and a timeout signal", async () => {
+    const f = okFetch();
+    await clientWith(f).request(project, "/api/x");
+    const init = (f.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init.redirect).toBe("error");
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+  test("maps timeouts to 504 and other failures to 503", async () => {
+    const timeout = async () => {
+      throw new DOMException("timed out", "TimeoutError");
+    };
+    expect(await clientWith(timeout).request(project, "/api/x")).toEqual({
+      ok: false,
+      status: 504,
+      message: "CMS timed out",
+      errors: [],
+    });
+    const abort = async () => {
+      throw new DOMException("aborted", "AbortError");
+    };
+    expect((await clientWith(abort).request(project, "/api/x")).status).toBe(
+      504
+    );
+  });
+});
+
+describe("createCmsClient responses", () => {
+  test("204 gives null data", async () => {
+    const f = async () => new Response(null, { status: 204 });
+    expect(await clientWith(f).request(project, "/api/x")).toEqual({
+      ok: true,
+      status: 204,
+      data: null,
+    });
+  });
+  test("empty or unparseable 2xx is a 502", async () => {
+    for (const body of ["", "<html>"]) {
+      const f = async () => new Response(body, { status: 200 });
+      expect(await clientWith(f).request(project, "/api/x")).toEqual({
+        ok: false,
+        status: 502,
+        message: "Invalid CMS response",
+        errors: [],
+      });
+    }
+  });
+  test("backend 401 and 403 become a 502 about the service key", async () => {
+    for (const status of [401, 403]) {
+      const f = async () =>
+        Response.json({ errors: [{ message: "secret detail" }] }, { status });
+      expect(await clientWith(f).request(project, "/api/x")).toEqual({
+        ok: false,
+        status: 502,
+        message: "CMS rejected the service key",
+        errors: [],
+      });
+    }
+  });
+  test("5xx hides the backend message, 4xx passes it", async () => {
+    const body = { errors: [{ message: "stack trace here" }] };
+    const f5 = async () => Response.json(body, { status: 500 });
+    expect(await clientWith(f5).request(project, "/api/x")).toEqual({
+      ok: false,
+      status: 500,
+      message: "CMS error 500",
+      errors: [],
+    });
+    const f4 = async () => Response.json(body, { status: 404 });
+    expect(await clientWith(f4).request(project, "/api/x")).toMatchObject({
+      status: 404,
+      message: "stack trace here",
+    });
+  });
+});

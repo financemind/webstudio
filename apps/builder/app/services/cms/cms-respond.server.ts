@@ -6,15 +6,20 @@ export const respond = <T>(
   result: CmsResult<T>,
   successStatus?: number
 ): Response =>
-  result.ok
-    ? json(result.data, {
-        status: successStatus ?? result.status,
+  result.ok && result.data === null
+    ? new Response(null, {
+        status: 204,
         headers: privateNoStoreResponseHeaders,
       })
-    : json(
-        { message: result.message, errors: result.errors },
-        { status: result.status, headers: privateNoStoreResponseHeaders }
-      );
+    : result.ok
+      ? json(result.data, {
+          status: successStatus ?? result.status,
+          headers: privateNoStoreResponseHeaders,
+        })
+      : json(
+          { message: result.message, errors: result.errors },
+          { status: result.status, headers: privateNoStoreResponseHeaders }
+        );
 
 export const methodNotAllowed = (allowed: string[]): Response =>
   json(

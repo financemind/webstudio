@@ -42,7 +42,7 @@ const getDefaultDeps = async (): Promise<CmsGuardDeps> => {
   return defaultDeps;
 };
 
-const MUTATING = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** Authorize a CMS route for the project whose builder host the request came from. Throws a Response on failure. */
 export const guardCms = async (
@@ -52,20 +52,29 @@ export const guardCms = async (
 ) => {
   const d = deps ?? (await getDefaultDeps());
   preventCrossOriginCookie(request);
-  const env = d.getEnv();
-  if (env === undefined) {
-    throw fail(404, "CMS is not configured");
-  }
   const { projectId } = parseBuilderUrl(request.url);
   if (projectId === undefined) {
     throw fail(404, "Project not found");
   }
   const context = await d.createContext(request);
   const type = context.authorization.type;
-  if (type === "anonymous" || type === "service") {
+  if (type !== "user" && type !== "token") {
     throw fail(401, "Authentication required");
   }
-  if (MUTATING.has(request.method.toUpperCase())) {
+  let env: CmsEnv | undefined;
+  try {
+    env = d.getEnv();
+  } catch (error) {
+    console.error(
+      "CMS is invalid or misconfigured:",
+      error instanceof Error ? error.message : "unknown error"
+    );
+    throw fail(500, "CMS is misconfigured");
+  }
+  if (env === undefined) {
+    throw fail(404, "CMS is not configured");
+  }
+  if (SAFE_METHODS.has(request.method.toUpperCase()) === false) {
     await d.ensureApiCsrf(request);
   }
   if (

@@ -110,7 +110,89 @@ describe("guardCms", () => {
   });
 });
 
+describe("guardCms order and deny-by-default", () => {
+  const req = (init: RequestInit = {}) =>
+    new Request(url(), { headers: sameOrigin, ...init });
+
+  test("unauthenticated callers get 401 even when the CMS is unconfigured", async () => {
+    const d = deps({
+      getEnv: () => undefined,
+      createContext: async () => ({ authorization: { type: "anonymous" } }),
+    });
+    expect(await statusOf(guardCms(req(), "view", d))).toBe(401);
+  });
+  test("a throwing getEnv gives 500 and never logs the key", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const d = deps({
+      getEnv: () => {
+        throw new Error("CMS_API_KEY is invalid");
+      },
+    });
+    let thrown: Response | undefined;
+    try {
+      await guardCms(req(), "view", d);
+    } catch (e) {
+      thrown = e as Response;
+    }
+    expect(thrown?.status).toBe(500);
+    expect(((await thrown!.json()) as { message: string }).message).toBe(
+      "CMS is misconfigured"
+    );
+    expect(spy).toHaveBeenCalledWith(
+      "CMS is invalid or misconfigured:",
+      "CMS_API_KEY is invalid"
+    );
+    spy.mockRestore();
+  });
+  test("token authorization reaches the permit check", async () => {
+    const d = deps({
+      createContext: async () => ({ authorization: { type: "token" } }),
+    });
+    await guardCms(req(), "view", d);
+    expect(d.hasProjectPermit).toHaveBeenCalled();
+  });
+  test("unknown authorization types get 401", async () => {
+    const d = deps({
+      createContext: async () => ({ authorization: { type: "other" } }),
+    });
+    expect(await statusOf(guardCms(req(), "view", d))).toBe(401);
+  });
+  test("a CSRF failure propagates and skips the permit check", async () => {
+    const d = deps({
+      ensureApiCsrf: async () => {
+        throw new Response("no", { status: 403 });
+      },
+    });
+    expect(await statusOf(guardCms(req({ method: "DELETE" }), "edit", d))).toBe(
+      403
+    );
+    expect(d.hasProjectPermit).not.toHaveBeenCalled();
+  });
+  test("CSRF runs for any method except GET, HEAD and OPTIONS", async () => {
+    for (const method of ["GET", "HEAD", "OPTIONS"]) {
+      const d = deps();
+      await guardCms(req({ method }), "view", d);
+      expect(d.ensureApiCsrf).not.toHaveBeenCalled();
+    }
+    const d = deps();
+    await guardCms(req({ method: "PUT" }), "edit", d);
+    expect(d.ensureApiCsrf).toHaveBeenCalled();
+  });
+  test("HEAD does not skip the permit check", async () => {
+    const d = deps({ hasProjectPermit: async () => false });
+    expect(await statusOf(guardCms(req({ method: "HEAD" }), "view", d))).toBe(
+      403
+    );
+  });
+});
+
 describe("respond", () => {
+  test("null data gives an empty 204", async () => {
+    const r = respond({ ok: true, status: 200, data: null });
+    expect(r.status).toBe(204);
+    expect(await r.text()).toBe("");
+    expect(r.headers.get("cache-control")).toMatch(/no-store/);
+  });
   test("passes data and errors through with no-store headers", async () => {
     const ok = respond({ ok: true, status: 200, data: { a: 1 } }, 201);
     expect(ok.status).toBe(201);
