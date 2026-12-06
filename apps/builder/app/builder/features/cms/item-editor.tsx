@@ -1,0 +1,285 @@
+import { useCallback, useEffect, useState } from "react";
+import type { AuthPermit } from "@webstudio-is/trpc-interface/index.server";
+import {
+  Button,
+  Flex,
+  InputField,
+  Label,
+  ScrollArea,
+  Select,
+  Separator,
+  Text,
+  toast,
+} from "@webstudio-is/design-system";
+import { cmsApi, type ApiError } from "./api";
+import { FieldInput } from "./field-input";
+import { ItemHistory, ItemSchedule } from "./item-extras";
+import {
+  canEditItems,
+  canEditStructure,
+  errorsByField,
+  formFromItem,
+  itemWriteFromForm,
+  visibleFields,
+  type ItemForm,
+} from "./model";
+import type { CmsCollection, CmsItem, FieldErrors, Locale } from "./types";
+
+type Props = {
+  collection: CmsCollection;
+  itemId: string | undefined;
+  locale: Locale;
+  onLocaleChange: (locale: Locale) => void;
+  permit: AuthPermit;
+  collections: CmsCollection[];
+  onSaved: (itemId: string) => void;
+  onDeleted: () => void;
+  onClose: () => void;
+};
+
+const emptyForm: ItemForm = { name: "", slug: "", values: {} };
+
+export const ItemEditor = ({
+  collection,
+  itemId,
+  locale,
+  onLocaleChange,
+  permit,
+  collections,
+  onSaved,
+  onDeleted,
+  onClose,
+}: Props) => {
+  const [item, setItem] = useState<CmsItem>();
+  const [form, setForm] = useState<ItemForm>(emptyForm);
+  const [dirty, setDirty] = useState(false);
+  const [loading, setLoading] = useState(itemId !== undefined);
+  const [loadKey, setLoadKey] = useState(0);
+  const [tick, setTick] = useState(0);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [banner, setBanner] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const editable = canEditItems(permit);
+
+  const fail = useCallback(
+    (error: ApiError) => {
+      const mapped = errorsByField(error.errors, collection.fields);
+      setErrors(mapped);
+      const general = mapped._form;
+      setBanner(
+        general ??
+          (Object.keys(mapped).length === 0 ? error.message : undefined)
+      );
+      if (error.status === 0 || error.status >= 500) {
+        toast.error(error.message);
+      }
+    },
+    [collection.fields]
+  );
+
+  useEffect(() => {
+    setErrors({});
+    setBanner(undefined);
+    setDirty(false);
+    if (itemId === undefined) {
+      setItem(undefined);
+      setForm(emptyForm);
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    cmsApi.getItem(itemId, locale).then((result) => {
+      if (cancelled) {
+        return;
+      }
+      setLoading(false);
+      if (result.ok === false) {
+        fail(result.error);
+        return;
+      }
+      setItem(result.data);
+      setForm(formFromItem(result.data, collection.fields));
+      setLoadKey((key) => key + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [itemId, locale, tick, collection.fields, fail]);
+
+  const reload = () => setTick((value) => value + 1);
+
+  const save = async (mode: "draft" | "publish" | "unpublish") => {
+    setBusy(true);
+    setErrors({});
+    setBanner(undefined);
+    const write = itemWriteFromForm(form, collection.fields, item);
+    if (itemId === undefined) {
+      const result = await cmsApi.createItem(locale, {
+        cmsCollection: collection.id,
+        ...write,
+      });
+      setBusy(false);
+      if (result.ok === false) {
+        fail(result.error);
+        return;
+      }
+      setDirty(false);
+      onSaved(result.data.doc.id);
+      return;
+    }
+    const result = await cmsApi.saveItem(itemId, locale, mode, write);
+    if (result.ok === false) {
+      setBusy(false);
+      fail(result.error);
+      return;
+    }
+    setBusy(false);
+    reload();
+    toast.success(
+      mode === "publish"
+        ? "Published"
+        : mode === "unpublish"
+          ? "Unpublished"
+          : "Draft saved"
+    );
+  };
+
+  const remove = async () => {
+    if (itemId === undefined || window.confirm("Delete this item?") === false) {
+      return;
+    }
+    const result = await cmsApi.deleteItem(itemId);
+    if (result.ok === false) {
+      fail(result.error);
+      return;
+    }
+    onDeleted();
+  };
+
+  const change = (patch: Partial<ItemForm>) => {
+    setForm((current) => ({ ...current, ...patch }));
+    setDirty(true);
+  };
+
+  const guardedClose = () => {
+    if (dirty && window.confirm("Discard unsaved changes?") === false) {
+      return;
+    }
+    onClose();
+  };
+
+  return (
+    <Flex direction="column" css={{ minHeight: 0, flexGrow: 1 }}>
+      <Flex gap="2" align="center" css={{ padding: 8 }}>
+        <Button type="button" color="ghost" onClick={guardedClose}>
+          Back
+        </Button>
+        <Text variant="labels">
+          {itemId === undefined ? "New item" : form.name || "Untitled"}
+          {item?._status !== undefined ? ` · ${item._status}` : ""}
+        </Text>
+        <Select<Locale>
+          options={["sv", "en"]}
+          value={locale}
+          onChange={(next) => {
+            if (
+              next !== locale &&
+              (dirty === false || window.confirm("Discard unsaved changes?"))
+            ) {
+              onLocaleChange(next);
+            }
+          }}
+        />
+      </Flex>
+      <Separator />
+      <ScrollArea>
+        <Flex direction="column" gap="3" css={{ padding: 12 }}>
+          {banner !== undefined && <Text color="destructive">{banner}</Text>}
+          {loading && <Text color="subtle">Loading…</Text>}
+          <Flex direction="column" gap="1">
+            <Label>Name</Label>
+            <InputField
+              value={form.name}
+              disabled={editable === false}
+              onChange={(event) => change({ name: event.target.value })}
+            />
+            {errors.name && <Text color="destructive">{errors.name}</Text>}
+          </Flex>
+          <Flex direction="column" gap="1">
+            <Label>Slug</Label>
+            <InputField
+              value={form.slug}
+              disabled={canEditStructure(permit) === false}
+              onChange={(event) => change({ slug: event.target.value })}
+            />
+            {errors.slug && <Text color="destructive">{errors.slug}</Text>}
+          </Flex>
+          {visibleFields(collection.fields).map((field) => (
+            <FieldInput
+              key={`${field.id}-${loadKey}`}
+              field={field}
+              value={form.values[field.id]}
+              error={errors[field.id]}
+              collections={collections}
+              disabled={editable === false}
+              onChange={(value) =>
+                change({ values: { ...form.values, [field.id]: value } })
+              }
+            />
+          ))}
+          {editable && (
+            <Flex gap="2" wrap="wrap">
+              {itemId === undefined ? (
+                <Button
+                  type="button"
+                  state={busy ? "pending" : "auto"}
+                  onClick={() => save("draft")}
+                >
+                  Create draft
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    color="neutral"
+                    state={busy ? "pending" : "auto"}
+                    onClick={() => save("draft")}
+                  >
+                    Save draft
+                  </Button>
+                  <Button
+                    type="button"
+                    state={busy ? "pending" : "auto"}
+                    onClick={() => save("publish")}
+                  >
+                    Publish
+                  </Button>
+                  {item?._status === "published" && (
+                    <Button
+                      type="button"
+                      color="neutral"
+                      state={busy ? "pending" : "auto"}
+                      onClick={() => save("unpublish")}
+                    >
+                      Unpublish
+                    </Button>
+                  )}
+                  <Button type="button" color="destructive" onClick={remove}>
+                    Delete
+                  </Button>
+                </>
+              )}
+            </Flex>
+          )}
+          {itemId !== undefined && editable && (
+            <ItemSchedule itemId={itemId} locale={locale} />
+          )}
+          {itemId !== undefined && (
+            <ItemHistory key={loadKey} itemId={itemId} onRestored={reload} />
+          )}
+        </Flex>
+      </ScrollArea>
+    </Flex>
+  );
+};
