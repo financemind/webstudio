@@ -97,7 +97,7 @@ export const listItems = (
   c.request(p, "/api/cmsItems", {
     query: {
       "where[cmsCollection][equals]": q.collectionId,
-      "where[name][like]": q.search?.trim() || undefined,
+      "where[name][like]": q.search?.trim().slice(0, 100) || undefined,
       draft: true,
       locale: q.locale,
       "fallback-locale": "none",
@@ -140,8 +140,10 @@ export const saveItem = (
   locale: Locale,
   body: ItemWrite,
   mode: "draft" | "publish" | "unpublish"
-) =>
-  c.request<{ doc: Doc }>(p, `/api/cmsItems/${id(itemId)}`, {
+) => {
+  // an item never moves to another collection
+  const { cmsCollection: _ignored, ...rest } = body;
+  return c.request<{ doc: Doc }>(p, `/api/cmsItems/${id(itemId)}`, {
     method: "PATCH",
     query:
       mode === "draft"
@@ -149,12 +151,13 @@ export const saveItem = (
         : { locale, depth: 0 },
     json:
       mode === "draft"
-        ? itemBody(body)
+        ? itemBody(rest)
         : {
-            ...itemBody(body),
+            ...itemBody(rest),
             _status: mode === "publish" ? "published" : "draft",
           },
   });
+};
 
 export const deleteItem = (c: CmsClient, p: string, itemId: string) =>
   c.request<{ doc: Doc }>(p, `/api/cmsItems/${id(itemId)}`, {
@@ -173,6 +176,11 @@ export const listVersions = (
       depth: 0,
       limit: 50,
     },
+  });
+
+export const getVersion = (c: CmsClient, p: string, versionId: string) =>
+  c.request<Doc>(p, `/api/cmsItems/versions/${id(versionId)}`, {
+    query: { depth: 0 },
   });
 
 export const restoreVersion = (c: CmsClient, p: string, versionId: string) =>

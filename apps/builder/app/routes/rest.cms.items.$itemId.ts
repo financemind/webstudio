@@ -36,9 +36,6 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
         return fail(400, "mode must be draft, publish or unpublish");
       }
       const body = await readJson<ItemWrite>(request);
-      if (body.cmsCollection !== undefined) {
-        requireId(body.cmsCollection, "cmsCollection");
-      }
       return respond(
         await saveItem(
           client,

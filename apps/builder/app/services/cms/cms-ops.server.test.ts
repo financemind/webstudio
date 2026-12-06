@@ -87,6 +87,35 @@ describe("cms ops", () => {
     });
   });
 
+  test("saveItem never moves an item to another collection", async () => {
+    const { client, request } = mockClient();
+    await ops.saveItem(
+      client,
+      p,
+      "i1",
+      "sv",
+      { name: "A", cmsCollection: "c2" },
+      "draft"
+    );
+    expect(lastCall(request)[2].json).toEqual({ name: "A" });
+  });
+
+  test("listItems caps the search at 100 characters", async () => {
+    const { client, request } = mockClient();
+    await ops.listItems(client, p, {
+      collectionId: "c1",
+      locale: "sv",
+      search: "a".repeat(300),
+    });
+    expect(
+      String(
+        (lastCall(request)[2].query as Record<string, unknown>)[
+          "where[name][like]"
+        ]
+      )
+    ).toHaveLength(100);
+  });
+
   test("createItem is always a draft", async () => {
     const { client, request } = mockClient();
     await ops.createItem(client, p, "sv", {

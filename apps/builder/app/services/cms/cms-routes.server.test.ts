@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 const P = "11111111-2222-4333-8444-555555555555";
+const OTHER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const U = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const request = vi.fn();
 const guardCms = vi.fn();
@@ -198,11 +199,27 @@ describe("cms routes", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  test("versions: view to list, edit to restore", async () => {
+  test("versions: view to list, edit to restore a version of this item", async () => {
     await call(versions.loader, req(`/items/${U}/versions`), { itemId: U });
     expect(lastPermit()).toBe("view");
-    await call(version.action, req("/x", "POST"), { itemId: U, versionId: U });
+    request.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { id: U, parent: U },
+    });
+    const res = await call(version.action, req("/x", "POST"), {
+      itemId: U,
+      versionId: U,
+    });
+    expect(res.status).toBe(200);
     expect(lastPermit()).toBe("edit");
+    expect(request.mock.calls.map((c) => [c[1], c[2].method ?? "GET"])).toEqual(
+      [
+        [`/api/cmsItems/versions`, "GET"],
+        [`/api/cmsItems/versions/${U}`, "GET"],
+        [`/api/cmsItems/versions/${U}`, "POST"],
+      ]
+    );
     expect(
       (
         await call(version.action, req("/x", "DELETE"), {
@@ -213,6 +230,20 @@ describe("cms routes", () => {
     ).toBe(405);
   });
 
+  test("restoring a version of another item is a 404 and restores nothing", async () => {
+    request.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { id: U, parent: OTHER },
+    });
+    const res = await call(version.action, req("/x", "POST"), {
+      itemId: U,
+      versionId: U,
+    });
+    expect(res.status).toBe(404);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   test("schedule: view to read, edit to add (201) and cancel", async () => {
     await call(schedule.loader, req("/s"), { itemId: U });
     expect(lastPermit()).toBe("view");
@@ -221,7 +252,10 @@ describe("cms routes", () => {
       req(
         "/s",
         "POST",
-        JSON.stringify({ type: "publish", at: "2027-01-01T00:00:00Z" })
+        JSON.stringify({
+          type: "publish",
+          at: new Date(Date.now() + 86_400_000).toISOString(),
+        })
       ),
       { itemId: U }
     );
@@ -251,5 +285,144 @@ describe("cms routes", () => {
     expect(lastPermit()).toBe("edit");
     expect(request.mock.calls.at(-1)?.[1]).toBe("/api/media");
     expect((await call(media.action, req("/media", "GET"))).status).toBe(405);
+  });
+
+  test("a rejected guard stops everything: no body read, no client call", async () => {
+    guardCms.mockRejectedValue(new Response(null, { status: 403 }));
+    const stream = new ReadableStream({
+      pull() {
+        throw new Error("body must not be read");
+      },
+    });
+    const mk = (path: string, method: string) =>
+      new Request(`https://x/rest/cms${path}`, {
+        method,
+        body: stream,
+        duplex: "half",
+      } as RequestInit);
+    const cases: Array<[unknown, Request, Record<string, string>]> = [
+      [items.action, mk("/items", "POST"), {}],
+      [item.action, mk("/items/x", "PATCH"), { itemId: U }],
+      [schedule.action, mk("/s", "POST"), { itemId: U }],
+      [media.action, mk("/media", "POST"), {}],
+      [collections.action, mk("/collections", "POST"), {}],
+    ];
+    for (const [fn, r, params] of cases) {
+      guardCms.mockClear();
+      expect((await call(fn, r, params)).status).toBe(403);
+      expect(guardCms).toHaveBeenCalledTimes(1);
+      expect(r.bodyUsed).toBe(false);
+    }
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  test("bodies must be plain JSON objects within 2 MB, whatever content-length says", async () => {
+    const send = (body: BodyInit) =>
+      call(items.action, req("/items", "POST", body));
+    expect((await send("{nope")).status).toBe(400);
+    expect((await send("null")).status).toBe(400);
+    expect((await send("[1]")).status).toBe(400);
+    expect((await send("5")).status).toBe(400);
+    const chunk = new Uint8Array(1_000_000);
+    const stream = new ReadableStream({
+      pull(controller) {
+        controller.enqueue(chunk);
+      },
+    });
+    const big = new Request("https://x/rest/cms/items", {
+      method: "POST",
+      body: stream,
+      duplex: "half",
+    } as RequestInit);
+    expect(big.headers.get("content-length")).toBeNull();
+    expect((await call(items.action, big)).status).toBe(413);
+    const lying = new Request("https://x/rest/cms/items", {
+      method: "POST",
+      headers: { "content-length": "5" },
+      body: "x".repeat(2_000_001),
+    });
+    expect((await call(items.action, lying)).status).toBe(413);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  test("body projectId, _status, parent and cmsCollection never reach the CMS where they must not", async () => {
+    await call(
+      item.action,
+      req(
+        `/items/${U}?mode=draft`,
+        "PATCH",
+        JSON.stringify({
+          name: "A",
+          projectId: "evil",
+          _status: "published",
+          parent: "x",
+          cmsCollection: OTHER,
+        })
+      ),
+      { itemId: U }
+    );
+    expect(request.mock.calls.at(-1)?.[2].json).toEqual({ name: "A" });
+    await call(
+      collections.action,
+      req(
+        "/collections",
+        "POST",
+        JSON.stringify({ name: "N", fields: [], projectId: "evil" })
+      )
+    );
+    expect(request.mock.calls.at(-1)?.[2].json).toEqual({
+      name: "N",
+      fields: [],
+      projectId: P,
+    });
+  });
+
+  test("schedule POST validates type, date and locale", async () => {
+    const post = (body: unknown) =>
+      call(schedule.action, req("/s", "POST", JSON.stringify(body)), {
+        itemId: U,
+      });
+    const bad = await post({
+      type: "nope",
+      at: "2020-01-01T00:00:00Z",
+      locale: "de",
+    });
+    expect(bad.status).toBe(400);
+    const payload = await bad.json();
+    expect(payload.errors.map((e: { path: string }) => e.path)).toEqual([
+      "type",
+      "at",
+      "locale",
+    ]);
+    expect((await post({ type: "publish", at: "garbage" })).status).toBe(400);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  test("media rejects non-images, long alt and oversized files", async () => {
+    const upload = (file: File, alt = "") => {
+      const form = new FormData();
+      form.set("file", file);
+      form.set("alt", alt);
+      return call(media.action, req("/media", "POST", form));
+    };
+    expect(
+      (await upload(new File(["x"], "a.svg", { type: "image/svg+xml" }))).status
+    ).toBe(400);
+    expect(
+      (
+        await upload(
+          new File(["x"], "a.png", { type: "image/png" }),
+          "a".repeat(501)
+        )
+      ).status
+    ).toBe(400);
+    expect(
+      (
+        await upload(
+          new File([new Uint8Array(20_000_001)], "a.png", { type: "image/png" })
+        )
+      ).status
+    ).toBe(413);
+    expect(request).not.toHaveBeenCalled();
   });
 });
