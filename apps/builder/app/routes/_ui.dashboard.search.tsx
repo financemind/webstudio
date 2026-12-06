@@ -1,12 +1,13 @@
 import { lazy } from "react";
 import { type MetaFunction } from "@remix-run/react";
 import { ClientOnly } from "~/shared/client-only";
+import { brandTitle } from "~/shared/brand";
 export { ErrorBoundary } from "~/shared/error/error-boundary";
 
 export const meta = () => {
   const metas: ReturnType<MetaFunction> = [];
 
-  metas.push({ title: "Webstudio Dashboard | Search" });
+  metas.push({ title: brandTitle("Dashboard | Search") });
 
   return metas;
 };

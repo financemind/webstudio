@@ -72,9 +72,9 @@ import {
   $externalContentRoots,
   getExternalContentSourceSelector,
 } from "../external-content-mutations";
+import { brand } from "~/shared/brand";
 
-const invalidPasteDataMessage =
-  "Could not paste Webstudio instance data. The clipboard data appears to be incomplete or invalid.";
+const invalidPasteDataMessage = `Could not paste ${brand.name} instance data. The clipboard data appears to be incomplete or invalid.`;
 
 const getTreeData = async (
   instanceSelector: InstanceSelector,

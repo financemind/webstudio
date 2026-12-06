@@ -11,6 +11,7 @@ import { useLoaderData, type MetaFunction } from "@remix-run/react";
 import { lazy } from "react";
 import { allowedDestinations } from "~/services/destinations.server";
 import { privateNoStoreResponseHeaders } from "~/services/cache-control.server";
+import { brandTitle } from "~/shared/brand";
 export { ErrorBoundary } from "~/shared/error/error-boundary";
 
 const logoutCaller = createCallerFactory(logoutRouter);
@@ -20,7 +21,7 @@ const debug = createDebug(import.meta.url);
 export const meta: MetaFunction<typeof loader> = () => {
   const metas: ReturnType<MetaFunction> = [];
 
-  metas.push({ title: "Webstudio logout" });
+  metas.push({ title: brandTitle("logout") });
 
   return metas;
 };

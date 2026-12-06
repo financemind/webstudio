@@ -8,7 +8,7 @@ import {
   theme,
   webstudioBrand,
 } from "@webstudio-is/design-system";
-import { WebstudioIcon } from "@webstudio-is/icons";
+import { VelvicLogo } from "~/shared/velvic-logo";
 
 const pageStyle = css({
   position: "fixed",
@@ -60,7 +60,7 @@ export const ErrorMessage = ({
   return (
     <Grid className={pageStyle()} justify={"center"} gap={6}>
       <AccessibleIcon label="Logo">
-        <WebstudioIcon size="60" />
+        <VelvicLogo size={60} />
       </AccessibleIcon>
       <div />
       <div />

@@ -7,6 +7,7 @@ import { builderAuthenticator } from "~/services/builder-auth.server";
 import { z } from "zod";
 import { preventCrossOriginCookie } from "~/services/no-cross-origin-cookie";
 import { isBuilder } from "~/shared/router-utils";
+import { brandTitle } from "~/shared/brand";
 export { ErrorBoundary } from "~/shared/error/error-boundary";
 
 const sessionError = z.object({
@@ -17,7 +18,7 @@ const sessionError = z.object({
 export const meta: MetaFunction<typeof loader> = () => {
   const metas: ReturnType<MetaFunction> = [];
 
-  metas.push({ title: "Webstudio error" });
+  metas.push({ title: brandTitle("error") });
 
   return metas;
 };

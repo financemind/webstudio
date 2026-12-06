@@ -1,9 +1,9 @@
 import { getAssetUrl, type WebstudioFragment } from "@webstudio-is/sdk";
 import { importFragmentAssets } from "@webstudio-is/project-build/runtime";
 import type { builderApi } from "../builder-api";
+import { brand } from "~/shared/brand";
 
-const assetTransferError =
-  "Could not transfer assets from the source Webstudio deployment. Make sure it is reachable and try again.";
+const assetTransferError = `Could not transfer assets from the source ${brand.name} deployment. Make sure it is reachable and try again.`;
 
 export const transferFragmentAssets = async ({
   sourceOrigin,

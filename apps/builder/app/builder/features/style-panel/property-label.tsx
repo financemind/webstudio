@@ -41,13 +41,14 @@ import { createBatchUpdate } from "./shared/use-style-data";
 import { selectStyleSource } from "~/builder/shared/style-source-actions";
 import { getInstanceLabel } from "~/builder/shared/instance-label";
 import { $isAltPressed } from "./shared/modifier-keys";
+import { brand } from "~/shared/brand";
 
 const sourceHints: Record<StyleValueSourceColor, string> = {
   local: "Defined in the selected style source.",
   overwritten: "Defined here, but a later declaration takes precedence.",
   remote:
     "Comes from another style source, breakpoint, state, or parent element.",
-  preset: "Comes from Webstudio component defaults.",
+  preset: `Comes from ${brand.name} component defaults.`,
   default: "Comes from a browser default or CSS initial value.",
 };
 
@@ -232,7 +233,7 @@ export const PropertyInfo = ({
       sourceDescription =
         sourceColor === "remote"
           ? "Comes from a style on an ancestor element."
-          : "Comes from a Webstudio component default on an ancestor element.";
+          : `Comes from a ${brand.name} component default on an ancestor element.`;
     } else if (
       sourceColor === "remote" &&
       matchingStyles.every(

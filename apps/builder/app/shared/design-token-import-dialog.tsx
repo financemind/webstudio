@@ -11,6 +11,7 @@ import {
   Flex,
 } from "@webstudio-is/design-system";
 import { DialogRadioOptions } from "./dialog-radio-options";
+import { brand } from "~/shared/brand";
 
 export type DesignTokenImportTarget = "design-token" | "css-variable";
 export type DesignTokenImportDialogResult = DesignTokenImportTarget | "cancel";
@@ -80,7 +81,7 @@ export const DesignTokenImportDialog = () => {
         <DialogTitle>Import tokens</DialogTitle>
         <PanelContent as={Flex} direction="column" gap="2">
           <DialogDescription>
-            Choose how these tokens should be represented in Webstudio.
+            Choose how these tokens should be represented in {brand.name}.
           </DialogDescription>
           <DialogRadioOptions
             value={target}

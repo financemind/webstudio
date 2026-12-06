@@ -16,6 +16,7 @@ import type { Role } from "@webstudio-is/project";
 import { initializeClientSync, getSyncClient } from "~/shared/sync/sync-client";
 import { usePreventUnload } from "~/shared/sync/project-queue";
 import { usePublish, $publisher } from "~/shared/pubsub";
+import { brand } from "~/shared/brand";
 import { subscribePreviewFormRequests } from "~/shared/preview-form-parent";
 import { Inspector } from "./inspector";
 import { Topbar } from "./shared/topbar";
@@ -95,7 +96,7 @@ import { useDisableContextMenu } from "./shared/use-disable-context-menu";
 const useSetWindowTitle = () => {
   const project = useStore($project);
   useEffect(() => {
-    document.title = `${project?.title} | Webstudio`;
+    document.title = `${project?.title} | ${brand.name}`;
   }, [project?.title]);
 };
 

@@ -16,6 +16,7 @@ import {
 import { $isPreviewMode } from "~/shared/nano-states";
 import { useStore } from "@nanostores/react";
 import { $loadingState } from "~/builder/shared/nano-states";
+import { brand } from "~/shared/brand";
 
 const useTooSmallMessage = () => {
   const [message, setMessage] = useState<string>();
@@ -25,7 +26,7 @@ const useTooSmallMessage = () => {
     const message =
       window.innerWidth >= minWidth
         ? undefined
-        : `Your browser window is too small. Resize your browser to at least ${minWidth}px wide to continue building with Webstudio.`;
+        : `Your browser window is too small. Resize your browser to at least ${minWidth}px wide to continue building with ${brand.name}.`;
     setMessage(message);
   };
 
@@ -70,7 +71,7 @@ export const UnsupportedBrowserDialog = ({
       <DialogTitle>Unsupported browser</DialogTitle>
       <DialogDescription asChild>
         <PanelContent as={Text}>
-          The Webstudio Builder UI currently supports any{" "}
+          The {brand.name} Builder UI currently supports any{" "}
           <Link
             href="https://en.wikipedia.org/wiki/Chromium_(web_browser)"
             target="_blank"

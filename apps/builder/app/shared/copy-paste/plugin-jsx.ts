@@ -3,6 +3,7 @@ import { $project } from "../sync/data-stores";
 import { isLikelyWebstudioJsxFragment } from "@webstudio-is/project-build/transfer";
 import { pasteHandled, pasteIgnored, type Plugin } from "./copy-paste";
 import { insertFragmentWithBreakpointWarning } from "./fragment-utils";
+import { brand } from "~/shared/brand";
 
 export const isLikelyWebstudioJsx = isLikelyWebstudioJsxFragment;
 
@@ -27,7 +28,7 @@ const handlePasteJsx = async (source: string) => {
       error:
         error instanceof Error
           ? error.message
-          : "Could not paste Webstudio JSX fragment.",
+          : `Could not paste ${brand.name} JSX fragment.`,
     } as const;
   }
 };

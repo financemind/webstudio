@@ -13,6 +13,7 @@ import {
 import { OfflineIcon } from "@webstudio-is/icons";
 import { $hasUnsavedSyncChanges, $syncStatus } from "@webstudio-is/sync-client";
 import { $externalContentAssetStatuses } from "~/shared/external-content-mutations";
+import { brand } from "~/shared/brand";
 
 const syncStatusDotSavedDuration = 2000;
 const syncStatusDotPendingColor = cssVar("--foreground-warning");
@@ -162,11 +163,11 @@ export const SyncStatus = () => {
             {isOnline ? (
               <>
                 Experiencing connectivity issues. Your changes will be synced
-                with Webstudio once resolved.
+                with {brand.name} once resolved.
               </>
             ) : (
               <>
-                Offline changes will be synced with Webstudio once you go
+                Offline changes will be synced with {brand.name} once you go
                 online.
                 <br />
                 Please check your internet connection.

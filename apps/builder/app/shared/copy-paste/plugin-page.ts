@@ -47,9 +47,9 @@ import {
   includeMdxAssetDependencies,
   prepareConnectedContentBlockFragment,
 } from "./content-block-fragment";
+import { brand } from "~/shared/brand";
 
-const invalidPasteDataMessage =
-  "Could not paste Webstudio page data. The clipboard data appears to be incomplete or invalid.";
+const invalidPasteDataMessage = `Could not paste ${brand.name} page data. The clipboard data appears to be incomplete or invalid.`;
 
 const stringify = (
   data: PageTransferItem,

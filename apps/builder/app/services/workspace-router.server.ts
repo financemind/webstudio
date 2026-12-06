@@ -9,6 +9,7 @@ import { workspace as workspaceApi } from "@webstudio-is/project/index.server";
 import { roles } from "@webstudio-is/trpc-interface/authorize";
 import { getExtraPaidSeats } from "@webstudio-is/plans/index.server";
 import env from "~/env/env.server";
+import { brand } from "~/shared/brand";
 
 const name = z.string().min(2).max(100);
 const relation = z.enum(roles);
@@ -190,7 +191,7 @@ export const workspaceRouter = router({
         }
         if (inviteeResult.data === null) {
           throw new Error(
-            "No Webstudio account found. The user needs to sign up first."
+            `No ${brand.name} account found. The user needs to sign up first.`
           );
         }
         const existingMemberResult = await ctx.postgrest.client

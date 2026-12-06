@@ -5,6 +5,7 @@ import { CodeEditor } from "~/shared/code-editor";
 import { $projectSettings } from "~/shared/sync/data-stores";
 import { executeRuntimeMutation } from "~/shared/instance-utils/data";
 import { sectionSpacing } from "./utils";
+import { brand } from "~/shared/brand";
 
 export const SectionAgents = () => {
   const projectSettings = useStore($projectSettings);
@@ -22,7 +23,7 @@ export const SectionAgents = () => {
         <Text variant="titles">Agents</Text>
         <InfoTooltip
           label="About agent instructions"
-          content="Give AI coding agents project-specific guidance. When you sync the project locally, Webstudio writes these instructions to a managed AGENTS.md in the project root. An existing user-owned AGENTS.md is never overwritten."
+          content={`Give AI coding agents project-specific guidance. When you sync the project locally, ${brand.name} writes these instructions to a managed AGENTS.md in the project root. An existing user-owned AGENTS.md is never overwritten.`}
         />
       </Flex>
       <Grid gap={1} css={{ ...sectionSpacing, minHeight: 0 }}>

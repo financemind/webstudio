@@ -33,11 +33,12 @@ import { createContext } from "~/shared/context.server";
 import { isDowngradedForMember } from "~/dashboard/workspace/utils";
 import { loadWorkspacesForDashboard } from "~/dashboard/workspace/loader.server";
 import type { DashboardData } from "~/dashboard/shared/types";
+import { brandTitle } from "~/shared/brand";
 
 export const meta = () => {
   const metas: ReturnType<MetaFunction> = [];
 
-  metas.push({ title: "Webstudio Dashboard | Projects" });
+  metas.push({ title: brandTitle("Dashboard | Projects") });
 
   return metas;
 };

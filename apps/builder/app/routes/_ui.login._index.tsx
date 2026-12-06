@@ -18,6 +18,7 @@ import {
 import { returnToCookie } from "~/services/cookie.server";
 import { ClientOnly } from "~/shared/client-only";
 import { lazy } from "react";
+import { brand, brandTitle } from "~/shared/brand";
 import loginStyles from "~/auth/login.css?url";
 import { preventCrossOriginCookie } from "~/services/no-cross-origin-cookie";
 import { redirect } from "~/services/no-store-redirect";
@@ -31,10 +32,6 @@ export const links: LinksFunction = () => {
       rel: "stylesheet",
       href: loginStyles,
     },
-    {
-      rel: "canonical",
-      href: "https://apps.webstudio.is/login",
-    },
   ];
 };
 
@@ -42,16 +39,16 @@ export const meta: MetaFunction<typeof loader> = () => {
   const metas: ReturnType<MetaFunction> = [
     {
       name: "title",
-      content: "Webstudio login",
+      content: brandTitle("login"),
     },
     {
       name: "description",
-      content: "Log in to Webstudio to start creating websites.",
+      content: `Log in to ${brand.name} to start creating websites.`,
     },
     { name: "robots", content: "index, follow" },
   ];
 
-  metas.push({ title: "Webstudio login (FinanceMind fork)" });
+  metas.push({ title: brandTitle("login") });
 
   return metas;
 };
