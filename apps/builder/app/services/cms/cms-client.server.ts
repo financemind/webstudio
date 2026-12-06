@@ -15,6 +15,7 @@ const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type PayloadErrorBody = {
+  error?: string;
   errors?: Array<{
     message?: string;
     data?: {
@@ -157,7 +158,10 @@ export const createCmsClient = (
     return {
       ok: false,
       status: response.status,
-      message: errorBody.errors?.[0]?.message ?? `CMS error ${response.status}`,
+      message:
+        errorBody.errors?.[0]?.message ??
+        (typeof errorBody.error === "string" ? errorBody.error : undefined) ??
+        `CMS error ${response.status}`,
       errors: toErrors(errorBody),
     };
   },

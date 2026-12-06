@@ -90,6 +90,18 @@ describe("createCmsClient", () => {
     });
   });
 
+  test("uses the plain `error` message of the schedule endpoints", async () => {
+    const fetchImpl = vi.fn(async () =>
+      Response.json({ error: "Job not found" }, { status: 404 })
+    );
+    const client = createCmsClient(env, fetchImpl as unknown as typeof fetch);
+    expect(await client.request(project, "/api/cms/items/x/schedule")).toEqual({
+      ok: false,
+      status: 404,
+      message: "Job not found",
+      errors: [],
+    });
+  });
   test("reports the CMS offline when fetch throws", async () => {
     const client = createCmsClient(env, (async () => {
       throw new TypeError("fetch failed");
