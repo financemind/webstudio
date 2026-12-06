@@ -26,7 +26,10 @@ ws.__IPDASH__.sslip.io {
 
 cms.__IPDASH__.sslip.io {
 	encode gzip
-	@public path /api/public/* /api/media/file/*
+	@public {
+		path /api/public/* /api/media/file/*
+		method GET HEAD OPTIONS
+	}
 	handle @public {
 		reverse_proxy 127.0.0.1:3001
 	}
