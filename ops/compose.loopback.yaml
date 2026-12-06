@@ -1,0 +1,9 @@
+# Overrides upstream's published ports so Postgres and PostgREST listen on
+# loopback only (Compose 2.24.4+ for !override). Added by ops_backend_init.
+services:
+  db:
+    ports: !override
+      - "127.0.0.1:${PGPORT:?}:5432"
+  postgrest:
+    ports: !override
+      - "127.0.0.1:${POSTGREST_PORT:?}:3000"

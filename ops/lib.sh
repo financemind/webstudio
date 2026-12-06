@@ -25,4 +25,6 @@ ops_backend_init() {
   # shellcheck source=/dev/null
   source "$OPS_ROOT/apps/builder/backend/lib.sh"
   builder_backend_init development
+  # Publish db and postgrest on 127.0.0.1 only.
+  COMPOSE_FILES+=(-f "$OPS_ROOT/ops/compose.loopback.yaml")
 }
