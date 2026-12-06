@@ -63,7 +63,6 @@ export const parseImportRequest = (
   }
   const parsed: ImportRow[] = [];
   const seen = new Set<string>();
-  let batchTokens = 0;
   for (const row of rows) {
     if (!isObject(row))
       return { ok: false, message: "Each row must be an object" };
@@ -89,22 +88,6 @@ export const parseImportRequest = (
       return { ok: false, message: `Duplicate slug in batch: ${slug}` };
     }
     seen.add(slug);
-    for (const v of Object.values(values) as string[]) {
-      const tokens = countTokens(v);
-      if (tokens > MAX_VALUE_TOKENS) {
-        return {
-          ok: false,
-          message: `A value has more than ${MAX_VALUE_TOKENS} ;-separated items`,
-        };
-      }
-      batchTokens += tokens;
-    }
-    if (batchTokens > MAX_BATCH_TOKENS) {
-      return {
-        ok: false,
-        message: `A batch has more than ${MAX_BATCH_TOKENS} ;-separated items in total`,
-      };
-    }
     parsed.push({
       name: name.trim(),
       slug,
@@ -239,6 +222,29 @@ export const importRows = async (
       ok: false,
       status: 400,
       message: `At most ${MAX_IMAGE_ROWS} rows with images per batch`,
+    };
+  }
+  let batchTokens = 0;
+  for (const row of rows) {
+    for (const [id, v] of Object.entries(row.values)) {
+      const type = fields.get(id)?.type;
+      if (type !== "reference" && type !== "multiReference") continue;
+      const tokens = countTokens(v);
+      if (tokens > MAX_VALUE_TOKENS) {
+        return {
+          ok: false,
+          status: 400,
+          message: `A reference value has more than ${MAX_VALUE_TOKENS} ;-separated items`,
+        };
+      }
+      batchTokens += tokens;
+    }
+  }
+  if (batchTokens > MAX_BATCH_TOKENS) {
+    return {
+      ok: false,
+      status: 400,
+      message: `A batch has more than ${MAX_BATCH_TOKENS} reference items in total`,
     };
   }
   let existing: Map<string, Doc>;

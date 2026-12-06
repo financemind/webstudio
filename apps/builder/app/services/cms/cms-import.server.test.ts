@@ -366,28 +366,53 @@ describe("import bounds", () => {
     slug,
     values,
   });
-  test("rejects too many tokens in one value and in the batch", () => {
-    const many = Array.from(
-      { length: MAX_VALUE_TOKENS + 1 },
-      (_, i) => `a${i}`
-    ).join(";");
-    const one = parseImportRequest({
+  const tokens = (n: number) =>
+    Array.from({ length: n }, (_, i) => `a${i}`).join(";");
+  test("parse does not count tokens", () => {
+    expect(
+      parseImportRequest({
+        locale: "sv",
+        rows: [row("a", { x: tokens(MAX_VALUE_TOKENS + 50) })],
+      }).ok
+    ).toBe(true);
+  });
+  test("richText with 150 &nbsp; imports fine", async () => {
+    const rich = {
+      ...collection,
+      fields: [
+        ...collection.fields,
+        { id: "body", key: "body", type: "richText" },
+      ],
+    };
+    const result = await importRows(deps(), {
+      collection: rich,
       locale: "sv",
-      rows: [row("a", { x: many })],
+      rows: [row("a", { body: "<p>" + "x&nbsp;".repeat(150) + "</p>" })],
     });
-    expect(one.ok === false && one.message).toContain(String(MAX_VALUE_TOKENS));
-    const per = Array.from(
-      { length: MAX_VALUE_TOKENS },
-      (_, i) => `a${i}`
-    ).join(";");
-    const rows = Array.from(
-      { length: Math.ceil(MAX_BATCH_TOKENS / MAX_VALUE_TOKENS) + 1 },
-      (_, i) => row(`r${i}`, { x: per })
+    expect(result.ok && result.results[0]!.status).toBe("created");
+  });
+  test("a reference cell over the limit is refused before any call", async () => {
+    const result = await importRows(deps(), {
+      collection,
+      locale: "sv",
+      rows: [row("a", { tags: tokens(MAX_VALUE_TOKENS + 1) })],
+    });
+    expect(result.ok === false && result.status).toBe(400);
+    expect(result.ok === false && result.message).toContain(
+      String(MAX_VALUE_TOKENS)
     );
-    const batch = parseImportRequest({ locale: "sv", rows });
-    expect(batch.ok === false && batch.message).toContain(
+    expect(request).not.toHaveBeenCalled();
+  });
+  test("reference cells over the batch limit are refused", async () => {
+    const rows = Array.from({ length: 21 }, (_, i) =>
+      row(`r${i}`, { tags: tokens(MAX_VALUE_TOKENS) })
+    );
+    const result = await importRows(deps(), { collection, locale: "sv", rows });
+    expect(result.ok === false && result.status).toBe(400);
+    expect(result.ok === false && result.message).toContain(
       String(MAX_BATCH_TOKENS)
     );
+    expect(request).not.toHaveBeenCalled();
   });
   test("rejects duplicate slugs", () => {
     const r = parseImportRequest({ locale: "sv", rows: [row("a"), row("a")] });
