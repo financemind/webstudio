@@ -1,16 +1,45 @@
 #!/usr/bin/env bash
 # EC2 user-data: install Caddy as the public HTTPS front for the builder.
-# The launch command replaces __HOSTNAME__ with ws.<elastic-ip-with-dashes>.sslip.io.
-# Caddy gets a Let's Encrypt certificate on its own once ports 80/443 reach it.
+# The launch command replaces __IPDASH__ with the Elastic IP written with
+# dashes (13-63-226-149), so the builder lives at ws.<ipdash>.sslip.io.
+#
+# Webstudio opens each project on its own subdomain,
+# p-<project-uuid>-dot-ws.<ipdash>.sslip.io. sslip.io can't give us a wildcard
+# certificate, so Caddy fetches one certificate per project name on first use
+# (on-demand TLS), and only for names the local "ask" check allows.
+# Safe to re-run: it rewrites the Caddyfile and restarts Caddy.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y caddy
 cat >/etc/caddy/Caddyfile <<'EOF'
-__HOSTNAME__ {
+{
+	on_demand_tls {
+		ask http://127.0.0.1:5555/check
+	}
+}
+
+ws.__IPDASH__.sslip.io {
 	encode gzip
 	reverse_proxy 127.0.0.1:3000
 }
+
+https://*.__IPDASH__.sslip.io {
+	tls {
+		on_demand
+	}
+	encode gzip
+	reverse_proxy 127.0.0.1:3000
+}
+
+# Only project names may get a certificate.
+http://127.0.0.1:5555 {
+	bind 127.0.0.1
+	@project expression `{query.domain}.matches("^p-[0-9a-f-]{36}-dot-ws\\.__IPDASH__\\.sslip\\.io$")`
+	respond @project 200
+	respond 404
+}
 EOF
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 systemctl enable caddy
 systemctl restart caddy
