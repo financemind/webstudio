@@ -41,7 +41,10 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       remix({
-        presets: [vercelPreset()],
+        // Self-hosting needs one plain server bundle (build/server/index.js)
+        // for remix-serve; Vercel's preset splits it into per-route bundles.
+        presets:
+          process.env.WEBSTUDIO_SELF_HOSTED === "true" ? [] : [vercelPreset()],
         future: {
           v3_lazyRouteDiscovery: false,
           v3_relativeSplatPath: false,
