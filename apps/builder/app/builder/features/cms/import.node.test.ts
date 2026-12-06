@@ -1,0 +1,184 @@
+import { describe, expect, test } from "vitest";
+import { isWebflowImageUrl } from "~/services/cms/webflow";
+import { CsvError, MAX_CSV_ROWS, parseCsv } from "./csv";
+import {
+  applyPlan,
+  batchRows,
+  distinctValues,
+  inferType,
+  planColumns,
+  planProblems,
+  rowsForImport,
+  type ColumnPlan,
+} from "./import-model";
+import type { CmsCollection } from "./types";
+
+describe("parseCsv", () => {
+  test("quotes, escaped quotes, commas, newlines, CRLF and a BOM", () => {
+    const text =
+      '﻿Name,Slug,Body\r\n"Hej, du","hej","<p>a ""b""</p>\nrad 2"\r\nTwo,two,\r\n';
+    expect(parseCsv(text)).toEqual({
+      header: ["Name", "Slug", "Body"],
+      rows: [
+        ["Hej, du", "hej", '<p>a "b"</p>\nrad 2'],
+        ["Two", "two", ""],
+      ],
+    });
+  });
+  test("short rows are padded, blank lines dropped", () => {
+    expect(parseCsv("A,B\n1\n\n2,3").rows).toEqual([
+      ["1", ""],
+      ["2", "3"],
+    ]);
+  });
+  test("errors: empty, unclosed quote, too many rows", () => {
+    expect(() => parseCsv("")).toThrow(CsvError);
+    expect(() => parseCsv('A\n"open')).toThrow(/not closed/);
+    const many = `A\n${"x\n".repeat(MAX_CSV_ROWS + 1)}`;
+    expect(() => parseCsv(many)).toThrow(/rows/);
+  });
+});
+
+describe("webflow hosts", () => {
+  test("only https on the four CDN hosts", () => {
+    expect(
+      isWebflowImageUrl("https://cdn.prod.website-files.com/a/b.png")
+    ).toBe(true);
+    expect(isWebflowImageUrl("http://cdn.prod.website-files.com/a.png")).toBe(
+      false
+    );
+    expect(
+      isWebflowImageUrl("https://evil.com/cdn.prod.website-files.com.png")
+    ).toBe(false);
+    expect(isWebflowImageUrl("not a url")).toBe(false);
+  });
+});
+
+describe("inferType", () => {
+  test.each([
+    [["<p>Hi</p>", "plain"], "richText"],
+    [["https://cdn.prod.website-files.com/x/y.jpg"], "image"],
+    [["https://example.com/a.webp; https://example.com/b.webp"], "image"],
+    [["https://example.com/page"], "link"],
+    [["true", "false", "TRUE"], "switch"],
+    [["1", "2.5", "-3"], "number"],
+    [["2024-02-20", "2024-03-01T10:00:00.000Z"], "date"],
+    [
+      ["Tue Feb 20 2024 00:00:00 GMT+0000 (Coordinated Universal Time)"],
+      "date",
+    ],
+    [["anna; bo", "cia"], "multiReference"],
+    [["Press", "Report", "Press"], "option"],
+    [["Report 2024", "Something else"], "plainText"],
+    [["", "  "], "plainText"],
+  ] as const)("%j is %s", (values, type) => {
+    expect(inferType([...values]).type).toBe(type);
+  });
+  test("options are gathered and sorted", () => {
+    expect(inferType(["b", "a", "b"]).options).toEqual(["a", "b"]);
+  });
+});
+
+const collection: CmsCollection = {
+  id: "c1",
+  name: "News",
+  slug: "news",
+  fields: [{ id: "t", key: "summary", label: "Summary", type: "plainText" }],
+};
+const table = parseCsv(
+  [
+    "Name,Slug,Collection ID,Item ID,Summary,Category,Cover,Published On",
+    "First,first,c,i1,Short,Press,https://cdn.prod.website-files.com/a.png,x",
+    "Second,,c,i2,,Report,,x",
+    ",nameless,c,i3,,Press,,x",
+  ].join("\n")
+);
+
+describe("mapping", () => {
+  test("system columns ignored, existing fields matched, new fields inferred", () => {
+    const plans = planColumns(table, collection);
+    expect(plans.map((p) => [p.column, p.action])).toEqual([
+      ["Summary", "existing"],
+      ["Category", "new"],
+      ["Cover", "new"],
+    ]);
+    expect(plans[1]).toMatchObject({
+      type: "option",
+      options: ["Press", "Report"],
+      localized: false,
+    });
+    expect(plans[2]).toMatchObject({ type: "image", localized: true });
+    expect(plans[0]).toMatchObject({ sample: "Short" });
+  });
+
+  test("applyPlan adds fields and maps columns to field ids", () => {
+    let n = 0;
+    const { fields, fieldIdByIndex } = applyPlan(
+      planColumns(table, collection),
+      collection.fields,
+      () => `new-${++n}`
+    );
+    expect(fields.map((f) => [f.key, f.type])).toEqual([
+      ["summary", "plainText"],
+      ["category", "option"],
+      ["cover", "image"],
+    ]);
+    expect(fields[1]!.options).toEqual(["Press", "Report"]);
+    expect(fields[2]!.localized).toBe(true);
+    expect(Object.fromEntries(fieldIdByIndex)).toEqual({
+      4: "t",
+      5: "new-1",
+      6: "new-2",
+    });
+  });
+
+  test("problems: reference without target, a field mapped twice", () => {
+    const plans: ColumnPlan[] = [
+      {
+        index: 1,
+        column: "A",
+        sample: "",
+        action: "new",
+        type: "reference",
+        localized: false,
+      },
+      { index: 2, column: "B", sample: "", action: "existing", fieldId: "t" },
+      { index: 3, column: "C", sample: "", action: "existing", fieldId: "t" },
+    ];
+    expect(planProblems(plans)).toEqual([
+      'Choose the collection that "A" refers to.',
+      '"C" maps to a field that another column already uses.',
+    ]);
+  });
+
+  test("rows: slug from Slug or Name, empty values left out, nameless rows skipped", () => {
+    const { fieldIdByIndex } = applyPlan(
+      planColumns(table, collection),
+      collection.fields,
+      () => "id"
+    );
+    const { rows, skipped } = rowsForImport(table, fieldIdByIndex);
+    expect(rows.map((r) => r.slug)).toEqual(["first", "second"]);
+    expect(rows[1]!.values).toEqual({ id: "Report" });
+    expect(skipped).toEqual([4]);
+  });
+
+  test("distinct values", () => {
+    expect(distinctValues(table, 5)).toEqual(["Press", "Report"]);
+  });
+
+  test("batches by row count and size", () => {
+    const rows = Array.from({ length: 30 }, (_, i) => ({
+      name: `n${i}`,
+      slug: `s${i}`,
+      values: {},
+    }));
+    expect(batchRows(rows).map((b) => b.length)).toEqual([25, 5]);
+    expect(batchRows(rows, 10).map((b) => b.length)).toEqual([10, 10, 10]);
+    const big = [
+      { name: "a", slug: "a", values: { x: "y".repeat(100) } },
+      { name: "b", slug: "b", values: { x: "y".repeat(100) } },
+    ];
+    expect(batchRows(big, 25, 150).map((b) => b.length)).toEqual([1, 1]);
+  });
+});

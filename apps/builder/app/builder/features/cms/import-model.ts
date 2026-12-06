@@ -1,0 +1,265 @@
+import { isWebflowImageUrl } from "~/services/cms/webflow";
+import type { CsvTable } from "./csv";
+import { newField, slugify, visibleFields } from "./model";
+import {
+  LOCALIZABLE,
+  type CmsCollection,
+  type FieldDefinition,
+  type FieldType,
+} from "./types";
+
+export const WEBFLOW_SYSTEM_COLUMNS: ReadonlySet<string> = new Set([
+  "Name",
+  "Slug",
+  "Collection ID",
+  "Locale ID",
+  "Item ID",
+  "Created On",
+  "Updated On",
+  "Published On",
+  "Archived",
+  "Draft",
+]);
+
+export type ColumnPlan = { index: number; column: string; sample: string } & (
+  | { action: "skip" }
+  | { action: "existing"; fieldId: string }
+  | {
+      action: "new";
+      type: FieldType;
+      localized: boolean;
+      options?: string[];
+      refCollectionId?: string;
+    }
+);
+
+const HTML = /<\/?[a-z][^>]*>/i;
+const URL_RE = /^https?:\/\/\S+$/i;
+const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif)(\?|#|$)/i;
+const NUMBER_RE = /^-?\d+(\.\d+)?$/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
+// Webflow exports dates like "Tue Feb 20 2024 00:00:00 GMT+0000 (Coordinated Universal Time)"
+const WEBFLOW_DATE =
+  /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{2} \d{4} \d{2}:\d{2}:\d{2} GMT/;
+const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
+
+const isDate = (v: string) =>
+  (ISO_DATE.test(v) || WEBFLOW_DATE.test(v)) && !Number.isNaN(Date.parse(v));
+
+export const inferType = (
+  values: string[]
+): { type: FieldType; options?: string[] } => {
+  const filled = values.map((v) => v.trim()).filter((v) => v !== "");
+  if (filled.length === 0) {
+    return { type: "plainText" };
+  }
+  const firsts = filled.map((v) => v.split(";")[0]!.trim());
+  if (filled.some((v) => HTML.test(v))) {
+    return { type: "richText" };
+  }
+  if (
+    firsts.every(
+      (v) => URL_RE.test(v) && (isWebflowImageUrl(v) || IMAGE_EXT.test(v))
+    )
+  ) {
+    return { type: "image" };
+  }
+  if (filled.every((v) => URL_RE.test(v))) {
+    return { type: "link" };
+  }
+  if (filled.every((v) => /^(true|false)$/i.test(v))) {
+    return { type: "switch" };
+  }
+  if (filled.every((v) => NUMBER_RE.test(v))) {
+    return { type: "number" };
+  }
+  if (filled.every(isDate)) {
+    return { type: "date" };
+  }
+  if (
+    filled.some((v) => v.includes(";")) &&
+    filled.every((v) => v.split(";").every((s) => SLUG_RE.test(s.trim())))
+  ) {
+    return { type: "multiReference" };
+  }
+  const distinct = [...new Set(filled)];
+  if (
+    distinct.length <= 20 &&
+    distinct.length < filled.length &&
+    distinct.every((v) => v.length <= 40)
+  ) {
+    return {
+      type: "option",
+      options: distinct.sort((a, b) => a.localeCompare(b)),
+    };
+  }
+  return { type: "plainText" };
+};
+
+export const distinctValues = (table: CsvTable, index: number, max = 50) =>
+  [
+    ...new Set(
+      table.rows.map((r) => (r[index] ?? "").trim()).filter((v) => v !== "")
+    ),
+  ]
+    .sort((a, b) => a.localeCompare(b))
+    .slice(0, max);
+
+export const planColumns = (
+  table: CsvTable,
+  collection: CmsCollection
+): ColumnPlan[] => {
+  const fields = visibleFields(collection.fields);
+  const plans: ColumnPlan[] = [];
+  table.header.forEach((column, index) => {
+    if (WEBFLOW_SYSTEM_COLUMNS.has(column) || column === "") {
+      return;
+    }
+    const values = table.rows.map((r) => r[index] ?? "");
+    const sample = values.find((v) => v.trim() !== "")?.slice(0, 80) ?? "";
+    const match = fields.find(
+      (f) =>
+        f.label.toLowerCase() === column.toLowerCase() ||
+        f.key === slugify(column)
+    );
+    if (match !== undefined) {
+      plans.push({
+        index,
+        column,
+        sample,
+        action: "existing",
+        fieldId: match.id,
+      });
+      return;
+    }
+    const { type, options } = inferType(values);
+    plans.push({
+      index,
+      column,
+      sample,
+      action: "new",
+      type,
+      localized: LOCALIZABLE.has(type),
+      ...(options === undefined ? {} : { options }),
+    });
+  });
+  return plans;
+};
+
+export const planProblems = (plans: ColumnPlan[]): string[] => {
+  const problems: string[] = [];
+  const used = new Set<string>();
+  for (const plan of plans) {
+    if (
+      plan.action === "new" &&
+      (plan.type === "reference" || plan.type === "multiReference") &&
+      plan.refCollectionId === undefined
+    ) {
+      problems.push(`Choose the collection that "${plan.column}" refers to.`);
+    }
+    if (plan.action === "existing") {
+      if (used.has(plan.fieldId)) {
+        problems.push(
+          `"${plan.column}" maps to a field that another column already uses.`
+        );
+      }
+      used.add(plan.fieldId);
+    }
+  }
+  return problems;
+};
+
+export const applyPlan = (
+  plans: ColumnPlan[],
+  fields: FieldDefinition[],
+  makeId?: () => string
+) => {
+  const next = [...fields];
+  const fieldIdByIndex = new Map<number, string>();
+  for (const plan of plans) {
+    if (plan.action === "skip") {
+      continue;
+    }
+    if (plan.action === "existing") {
+      fieldIdByIndex.set(plan.index, plan.fieldId);
+      continue;
+    }
+    const field = newField(plan.type, plan.column, next, makeId);
+    if (plan.localized && LOCALIZABLE.has(plan.type)) {
+      field.localized = true;
+    }
+    if (plan.type === "option") {
+      field.options =
+        plan.options !== undefined && plan.options.length > 0
+          ? plan.options
+          : ["Option 1"];
+    }
+    if (plan.refCollectionId !== undefined) {
+      field.refCollectionId = plan.refCollectionId;
+    }
+    next.push(field);
+    fieldIdByIndex.set(plan.index, field.id);
+  }
+  return { fields: next, fieldIdByIndex };
+};
+
+export type ImportRow = {
+  name: string;
+  slug: string;
+  values: Record<string, string>;
+};
+
+export const rowsForImport = (
+  table: CsvTable,
+  fieldIdByIndex: Map<number, string>
+) => {
+  const nameIndex = table.header.indexOf("Name");
+  const slugIndex = table.header.indexOf("Slug");
+  const rows: ImportRow[] = [];
+  const skipped: number[] = [];
+  table.rows.forEach((r, i) => {
+    const name = (r[nameIndex] ?? "").trim();
+    const slug = slugify((slugIndex >= 0 ? (r[slugIndex] ?? "") : "") || name);
+    if (name === "" || slug === "") {
+      // +2: the header is line 1 and rows are 1-based
+      skipped.push(i + 2);
+      return;
+    }
+    const values: Record<string, string> = {};
+    for (const [index, fieldId] of fieldIdByIndex) {
+      const value = r[index] ?? "";
+      if (value.trim() !== "") {
+        values[fieldId] = value;
+      }
+    }
+    rows.push({ name: name.slice(0, 500), slug, values });
+  });
+  return { rows, skipped };
+};
+
+export const batchRows = (
+  rows: ImportRow[],
+  maxRows = 25,
+  maxBytes = 1_800_000
+): ImportRow[][] => {
+  const batches: ImportRow[][] = [];
+  let current: ImportRow[] = [];
+  let bytes = 0;
+  for (const row of rows) {
+    const size = JSON.stringify(row).length;
+    if (
+      current.length > 0 &&
+      (current.length >= maxRows || bytes + size > maxBytes)
+    ) {
+      batches.push(current);
+      current = [];
+      bytes = 0;
+    }
+    current.push(row);
+    bytes += size;
+  }
+  if (current.length > 0) {
+    batches.push(current);
+  }
+  return batches;
+};
