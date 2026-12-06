@@ -51,7 +51,7 @@ export const meta: MetaFunction<typeof loader> = () => {
     { name: "robots", content: "index, follow" },
   ];
 
-  metas.push({ title: "Webstudio login" });
+  metas.push({ title: "Webstudio login (FinanceMind fork)" });
 
   return metas;
 };
