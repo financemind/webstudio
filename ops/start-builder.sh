@@ -21,4 +21,4 @@ if [ -n "$unsafe" ]; then
 fi
 export NODE_ENV=production
 cd "$OPS_ROOT/apps/builder"
-exec pnpm start
+exec node "$OPS_ROOT/ops/serve.mjs"
