@@ -29,6 +29,8 @@ export const Login = ({
   isSecretLoginEnabled,
   devPlanNames,
 }: LoginProps) => {
+  const showGoogle = isGoogleEnabled !== false;
+  const showGithub = isGithubEnabled !== false;
   return (
     <Flex
       align="center"
@@ -48,9 +50,7 @@ export const Login = ({
           minWidth: theme.spacing[20],
           padding: theme.spacing[17],
           borderRadius: theme.spacing[5],
-          backgroundColor: `oklch(from ${cssVar(
-            "--background-primary"
-          )} l c h / 50%)`,
+          backgroundColor: `oklch(from ${cssVar("--background-primary")} l c h / 50%)`,
         }}
       >
         <VelvicLogo size={48} />
@@ -60,29 +60,33 @@ export const Login = ({
 
         <TooltipProvider>
           <Flex direction="column" gap="3" css={{ width: "100%" }}>
-            <Form method="post" style={{ display: "contents" }}>
-              <Button
-                disabled={isGoogleEnabled === false}
-                prefix={<GoogleIcon size={22} />}
-                color="primary"
-                css={{ height: theme.spacing[15] }}
-                formAction={authPath({ provider: "google" })}
-              >
-                Sign in with Google
-              </Button>
-              <Button
-                disabled={isGithubEnabled === false}
-                prefix={<GithubIcon size={22} fill="currentColor" />}
-                color="ghost"
-                css={{
-                  border: `1px solid ${cssVar("--border-default")}`,
-                  height: theme.spacing[15],
-                }}
-                formAction={authPath({ provider: "github" })}
-              >
-                Sign in with GitHub
-              </Button>
-            </Form>
+            {(showGoogle || showGithub) && (
+              <Form method="post" style={{ display: "contents" }}>
+                {showGoogle && (
+                  <Button
+                    prefix={<GoogleIcon size={22} />}
+                    color="primary"
+                    css={{ height: theme.spacing[15] }}
+                    formAction={authPath({ provider: "google" })}
+                  >
+                    Sign in with Google
+                  </Button>
+                )}
+                {showGithub && (
+                  <Button
+                    prefix={<GithubIcon size={22} fill="currentColor" />}
+                    color="ghost"
+                    css={{
+                      border: `1px solid ${cssVar("--border-default")}`,
+                      height: theme.spacing[15],
+                    }}
+                    formAction={authPath({ provider: "github" })}
+                  >
+                    Sign in with GitHub
+                  </Button>
+                )}
+              </Form>
+            )}
             {isSecretLoginEnabled && (
               <SecretLogin devPlanNames={devPlanNames} />
             )}
