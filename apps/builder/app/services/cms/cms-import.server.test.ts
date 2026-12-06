@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   convertScalar,
+  MAX_BATCH_TOKENS,
+  MAX_VALUE_TOKENS,
   importRows,
   parseImportRequest,
   type ImportCollection,
@@ -354,6 +356,150 @@ describe("importRows", () => {
       ok: false,
       status: 503,
       message: "CMS is unavailable",
+    });
+  });
+});
+
+describe("import bounds", () => {
+  const row = (slug: string, values: Record<string, string> = {}) => ({
+    name: slug,
+    slug,
+    values,
+  });
+  test("rejects too many tokens in one value and in the batch", () => {
+    const many = Array.from(
+      { length: MAX_VALUE_TOKENS + 1 },
+      (_, i) => `a${i}`
+    ).join(";");
+    const one = parseImportRequest({
+      locale: "sv",
+      rows: [row("a", { x: many })],
+    });
+    expect(one.ok === false && one.message).toContain(String(MAX_VALUE_TOKENS));
+    const per = Array.from(
+      { length: MAX_VALUE_TOKENS },
+      (_, i) => `a${i}`
+    ).join(";");
+    const rows = Array.from(
+      { length: Math.ceil(MAX_BATCH_TOKENS / MAX_VALUE_TOKENS) + 1 },
+      (_, i) => row(`r${i}`, { x: per })
+    );
+    const batch = parseImportRequest({ locale: "sv", rows });
+    expect(batch.ok === false && batch.message).toContain(
+      String(MAX_BATCH_TOKENS)
+    );
+  });
+  test("rejects duplicate slugs", () => {
+    const r = parseImportRequest({ locale: "sv", rows: [row("a"), row("a")] });
+    expect(r).toEqual({ ok: false, message: "Duplicate slug in batch: a" });
+  });
+  test("refuses /\\evil.com and //evil.com links", () => {
+    expect(
+      convertScalar({ key: "l", type: "link" }, "/\\evil.com").warning
+    ).toBeDefined();
+    expect(
+      convertScalar({ key: "l", type: "link" }, "//evil.com").warning
+    ).toBeDefined();
+    expect(convertScalar({ key: "l", type: "link" }, "/ok")).toEqual({
+      value: { url: "/ok" },
+    });
+  });
+  test("more than 10 rows with images is refused before any call", async () => {
+    const rows = Array.from({ length: 11 }, (_, i) =>
+      row(`r${i}`, { cover: "https://cdn.prod.website-files.com/a.png" })
+    );
+    expect(
+      await importRows(deps(), { collection, locale: "sv", rows })
+    ).toEqual({
+      ok: false,
+      status: 400,
+      message: "At most 10 rows with images per batch",
+    });
+    expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe("importRows more cases", () => {
+  test("row 1 failing does not stop row 2", async () => {
+    let posts = 0;
+    request.mockImplementation(
+      async (_p: string, path: string, init: Record<string, unknown> = {}) => {
+        if (path === "/api/cmsItems" && init.method === undefined)
+          return { ok: true, status: 200, data: { docs: [] } };
+        if (path === "/api/cmsItems" && init.method === "POST") {
+          posts += 1;
+          return posts === 1
+            ? {
+                ok: false,
+                status: 400,
+                message: "Invalid",
+                errors: [{ path: "slug", message: "taken" }],
+              }
+            : { ok: true, status: 201, data: { doc: { id: "item-2" } } };
+        }
+        return { ok: false, status: 500, message: "unexpected", errors: [] };
+      }
+    );
+    const result = await importRows(deps(), {
+      collection,
+      locale: "sv",
+      rows: [
+        { name: "A", slug: "a", values: {} },
+        { name: "B", slug: "b", values: {} },
+      ],
+    });
+    expect(result.ok && result.results.map((r) => r.status)).toEqual([
+      "failed",
+      "created",
+    ]);
+  });
+
+  test("multiReference dedupes repeated slugs", async () => {
+    await importRows(deps(), {
+      collection,
+      locale: "sv",
+      rows: [
+        { name: "A", slug: "a", values: { tags: "anna; Anna; bo; anna" } },
+      ],
+    });
+    const create = calls.find(
+      (c) => c.init.method === "POST" && c.path === "/api/cmsItems"
+    )!;
+    expect(
+      (create.init.json as { sharedData: Record<string, unknown> }).sharedData
+        .tags
+    ).toEqual(["author-anna", "author-bo"]);
+  });
+
+  test("en import overwrites a shared field when the cell is non-empty", async () => {
+    await importRows(deps(), {
+      collection,
+      locale: "en",
+      rows: [{ name: "O", slug: "existing", values: { count: "9" } }],
+    });
+    const patch = calls.find((c) => c.init.method === "PATCH")!;
+    expect(
+      (patch.init.json as { sharedData: Record<string, unknown> }).sharedData
+    ).toEqual({ count: 9, kind: "Press" });
+  });
+
+  test("a lookup failing with 400 is reported as 502", async () => {
+    request.mockImplementationOnce(async () => ({
+      ok: false,
+      status: 400,
+      message: "bad",
+      errors: [],
+    }));
+    expect(
+      await importRows(deps(), {
+        collection,
+        locale: "sv",
+        rows: [{ name: "A", slug: "a", values: {} }],
+      })
+    ).toEqual({
+      ok: false,
+      status: 502,
+      message: "bad",
     });
   });
 });

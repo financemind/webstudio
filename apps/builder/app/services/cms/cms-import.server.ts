@@ -39,7 +39,12 @@ type Doc = Record<string, unknown>;
 const MAX_ROWS = 25;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,95}$/;
 const MAX_VALUE = 200_000;
-const SAFE_URL = /^(https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i;
+export const MAX_VALUE_TOKENS = 100;
+export const MAX_BATCH_TOKENS = 2000;
+export const MAX_IMAGE_ROWS = 10;
+const SAFE_URL = /^(https?:\/\/|mailto:|tel:|\/(?![/\\])|#)/i;
+const countTokens = (v: string) =>
+  v.split(";").filter((t) => t.trim() !== "").length;
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -57,6 +62,8 @@ export const parseImportRequest = (
     return { ok: false, message: `rows must have 1 to ${MAX_ROWS} items` };
   }
   const parsed: ImportRow[] = [];
+  const seen = new Set<string>();
+  let batchTokens = 0;
   for (const row of rows) {
     if (!isObject(row))
       return { ok: false, message: "Each row must be an object" };
@@ -77,6 +84,26 @@ export const parseImportRequest = (
       )
     ) {
       return { ok: false, message: "values must map field ids to text" };
+    }
+    if (seen.has(slug)) {
+      return { ok: false, message: `Duplicate slug in batch: ${slug}` };
+    }
+    seen.add(slug);
+    for (const v of Object.values(values) as string[]) {
+      const tokens = countTokens(v);
+      if (tokens > MAX_VALUE_TOKENS) {
+        return {
+          ok: false,
+          message: `A value has more than ${MAX_VALUE_TOKENS} ;-separated items`,
+        };
+      }
+      batchTokens += tokens;
+    }
+    if (batchTokens > MAX_BATCH_TOKENS) {
+      return {
+        ok: false,
+        message: `A batch has more than ${MAX_BATCH_TOKENS} ;-separated items in total`,
+      };
     }
     parsed.push({
       name: name.trim(),
@@ -199,6 +226,21 @@ export const importRows = async (
   const fields = new Map(
     collection.fields.filter((f) => f.archived !== true).map((f) => [f.id, f])
   );
+  const imageFieldIds = new Set(
+    [...fields.values()].filter((f) => f.type === "image").map((f) => f.id)
+  );
+  const imageRows = rows.filter((r) =>
+    Object.entries(r.values).some(
+      ([id, v]) => imageFieldIds.has(id) && v.trim() !== ""
+    )
+  ).length;
+  if (imageRows > MAX_IMAGE_ROWS) {
+    return {
+      ok: false,
+      status: 400,
+      message: `At most ${MAX_IMAGE_ROWS} rows with images per batch`,
+    };
+  }
   let existing: Map<string, Doc>;
   const refIds = new Map<string, Map<string, string>>();
   try {
@@ -231,7 +273,12 @@ export const importRows = async (
     }
   } catch (error) {
     if (error instanceof LookupFailed) {
-      return { ok: false, status: error.status, message: error.message };
+      return {
+        ok: false,
+        // 400 is reserved for validation errors of the batch itself
+        status: error.status === 400 ? 502 : error.status,
+        message: error.message,
+      };
     }
     throw error;
   }

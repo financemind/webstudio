@@ -92,4 +92,65 @@ describe("import route", () => {
     });
     expect(res.status).toBe(502);
   });
+
+  test("an invalid collection id is 400", async () => {
+    const req = new Request("https://x/rest/cms/collections/nope/import", {
+      method: "POST",
+      body: JSON.stringify({
+        locale: "sv",
+        rows: [{ name: "A", slug: "a", values: {} }],
+      }),
+    });
+    try {
+      const res = (await action({
+        request: req,
+        params: { collectionId: "nope" },
+        context: {},
+      } as never)) as Response;
+      expect(res.status).toBe(400);
+    } catch (thrown) {
+      expect((thrown as Response).status).toBe(400);
+    }
+  });
+
+  test("a getCollection failure is passed on", async () => {
+    request.mockImplementation(async () => ({
+      ok: false,
+      status: 404,
+      message: "Not found",
+      errors: [],
+    }));
+    const res = await call({
+      locale: "sv",
+      rows: [{ name: "A", slug: "a", values: {} }],
+    });
+    expect(res.status).toBe(404);
+  });
+
+  test("an archived collection is 400", async () => {
+    request.mockImplementation(async () => ({
+      ok: true,
+      status: 200,
+      data: { ...collection, archived: true },
+    }));
+    const res = await call({
+      locale: "sv",
+      rows: [{ name: "A", slug: "a", values: {} }],
+    });
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("Collection is archived");
+  });
+
+  test("a lookup answering 400 is a 502", async () => {
+    request.mockImplementation(async (_p: string, path: string) =>
+      path === `/api/cmsCollections/${COL}`
+        ? { ok: true, status: 200, data: collection }
+        : { ok: false, status: 400, message: "bad", errors: [] }
+    );
+    const res = await call({
+      locale: "sv",
+      rows: [{ name: "A", slug: "a", values: {} }],
+    });
+    expect(res.status).toBe(502);
+  });
 });

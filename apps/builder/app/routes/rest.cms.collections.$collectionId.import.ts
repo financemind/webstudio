@@ -29,6 +29,9 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   if (collection.ok === false) {
     return respond(collection);
   }
+  if (collection.data.archived === true) {
+    return fail(400, "Collection is archived");
+  }
   const result = await importRows(
     { client, projectId, fetchImage: (url) => fetchWebflowImage(url) },
     {
@@ -38,7 +41,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     }
   );
   if (result.ok === false) {
-    return fail(result.status >= 500 ? 502 : result.status, result.message);
+    return fail(result.status === 400 ? 400 : 502, result.message);
   }
   return json(
     { results: result.results },
