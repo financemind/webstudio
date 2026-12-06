@@ -30,6 +30,7 @@ import {
   ProjectSettingsDeleteRuleButton,
   ProjectSettingsRuleList,
 } from "./rule-list";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 const saveAuthRoutes = (authRoutes: WsAuthRoute[]) => {
   executeRuntimeMutation({
@@ -113,14 +114,16 @@ export const SectionAuth = () => {
                     Authentication is a Pro feature. You can publish to staging
                     for free; upgrade to Pro to publish to custom domains.
                   </Text>
-                  <LinkButton
-                    color="primary"
-                    css={{ marginTop: theme.spacing[5], width: "100%" }}
-                    target="_blank"
-                    href="https://webstudio.is/pricing"
-                  >
-                    Upgrade
-                  </LinkButton>
+                  {hasBrandLink("pricing") && (
+                    <LinkButton
+                      color="primary"
+                      css={{ marginTop: theme.spacing[5], width: "100%" }}
+                      target="_blank"
+                      href={brandLink("pricing")}
+                    >
+                      Upgrade
+                    </LinkButton>
+                  )}
                 </>
               )}
             </>

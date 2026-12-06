@@ -23,6 +23,7 @@ import { $project } from "~/shared/sync/data-stores";
 import { $permissions } from "~/shared/nano-states";
 import { sectionSpacing } from "./utils";
 import cmsUpgradeBanner from "../cms-upgrade-banner.svg?url";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 const formatPublishDate = (date: string) => {
   try {
@@ -133,16 +134,14 @@ export const SectionBackups = ({
             style={{ aspectRatio: "4.1" }}
           />
           <Text variant="regularBold">Upgrade to restore from backups</Text>
-          <Flex align="center" gap={1}>
-            <UpgradeIcon />
-            <Link
-              color="inherit"
-              target="_blank"
-              href="https://webstudio.is/pricing"
-            >
-              Upgrade to Pro
-            </Link>
-          </Flex>
+          {hasBrandLink("pricing") && (
+            <Flex align="center" gap={1}>
+              <UpgradeIcon />
+              <Link color="inherit" target="_blank" href={brandLink("pricing")}>
+                Upgrade to Pro
+              </Link>
+            </Flex>
+          )}
         </PanelBanner>
       )}
     </Grid>

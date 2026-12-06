@@ -28,6 +28,7 @@ import { RenameWorkspaceDialog } from "./rename-workspace-dialog";
 import { ManageMembersDialog } from "./manage-members-dialog";
 import { DeleteWorkspaceDialog } from "./delete-workspace-dialog";
 import { LeaveWorkspaceDialog } from "./leave-workspace-dialog";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 export type WorkspaceDropdownItem = {
   id: string;
@@ -237,21 +238,22 @@ export const WorkspaceSelector = ({
             Leave
           </DropdownMenuItem>
         )}
-        {permissions.canCreateWorkspace === false && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => {
-                window.open("https://webstudio.is/pricing");
-              }}
-            >
-              <Flex align="center" gap="1">
-                <UpgradeIcon />
-                <Text truncate>Upgrade</Text>
-              </Flex>
-            </DropdownMenuItem>
-          </>
-        )}
+        {permissions.canCreateWorkspace === false &&
+          hasBrandLink("pricing") && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={() => {
+                  window.open(brandLink("pricing"));
+                }}
+              >
+                <Flex align="center" gap="1">
+                  <UpgradeIcon />
+                  <Text truncate>Upgrade</Text>
+                </Flex>
+              </DropdownMenuItem>
+            </>
+          )}
       </WorkspaceDropdown>
       <CreateWorkspaceDialog
         isOpen={createOpen}

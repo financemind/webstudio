@@ -20,6 +20,7 @@ import { logoutPath, planSubscriptionPath } from "~/shared/router-utils";
 import type { User } from "~/shared/db/user.server";
 import { $purchases } from "~/shared/nano-states";
 import { ColorSchemeMenu } from "~/shared/color-scheme-menu";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 const getAvatarLetter = (title?: string) => {
   return (title || "X").charAt(0).toLocaleUpperCase();
@@ -106,10 +107,10 @@ export const ProfileMenu = ({ user }: { user: User }) => {
             </DropdownMenuLabel>
           )
         )}
-        {purchases.length === 0 && (
+        {purchases.length === 0 && hasBrandLink("pricing") && (
           <DropdownMenuItem
             onSelect={() => {
-              window.open("https://webstudio.is/pricing");
+              window.open(brandLink("pricing"));
             }}
             css={{ gap: theme.spacing[3] }}
           >

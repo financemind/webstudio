@@ -18,6 +18,7 @@ import {
   getSeatSuspendedMessage,
 } from "./seat-suspended";
 import { publicStaticEnv } from "~/env/env.static";
+import { brand, brandLink } from "~/shared/brand";
 
 const knownNotificationTypes = new Set<string>(notificationTypes);
 const NEW_NOTIFICATIONS_TOAST_DURATION = 10_000;
@@ -89,7 +90,7 @@ export const startSubscription = () => {
             .get()
             .some((n) => newIds.has(n.id));
           if (hasUnresolvedNewNotification) {
-            showBrowserNotification("Webstudio", {
+            showBrowserNotification(brand.name, {
               body: "You have new notifications",
               showWhenFocused: true,
             });
@@ -97,7 +98,7 @@ export const startSubscription = () => {
         }, NEW_NOTIFICATIONS_TOAST_DURATION);
         pendingBrowserNotificationTimeouts.add(timeoutId);
       } else {
-        showBrowserNotification("Webstudio", {
+        showBrowserNotification(brand.name, {
           body: "You have new notifications",
         });
       }
@@ -121,19 +122,24 @@ export const startSubscription = () => {
   const NEW_VERSION_TOAST_ID = "new-builder-version";
   manager.subscribe("builderVersion", (serverVersion) => {
     if (serverVersion !== publicStaticEnv.VERSION) {
-      const message =
-        "A new version of Webstudio is available. Reload to get the latest - see what's new at https://wstd.us/changelog";
+      const changelogUrl = brandLink("changelog");
+      const message = `A new version of ${brand.name} is available. Reload to get the latest.`;
       toast.info(
         <>
-          A new version of Webstudio is available. Reload to get the latest —
-          see what&apos;s new at{" "}
-          <Link
-            href="https://wstd.us/changelog"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            wstd.us/changelog
-          </Link>
+          A new version of {brand.name} is available. Reload to get the latest.
+          {changelogUrl !== undefined && (
+            <>
+              {" "}
+              See what&apos;s new at{" "}
+              <Link
+                href={changelogUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {changelogUrl}
+              </Link>
+            </>
+          )}
         </>,
         {
           id: NEW_VERSION_TOAST_ID,

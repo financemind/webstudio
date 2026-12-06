@@ -54,6 +54,7 @@ import { computeExpressionWithinScope } from "@webstudio-is/project-build/runtim
 import { ValuePreviewFrame } from "../variable-value-preview";
 import { normalizeEditorValue } from "~/shared/code-editor-base";
 import { useAsyncValue } from "~/shared/use-async-value";
+import { brandLink } from "~/shared/brand";
 
 const SEARCH_INDEX_STEPS_PER_CHUNK = 500;
 const SEARCH_INDEX_CHUNK_BUDGET_MS = 8;
@@ -457,16 +458,18 @@ const BindingPanel = ({
                         Use JavaScript syntax to access variables along with
                         comparison and arithmetic operators.
                       </Text>
-                      <IconLink
-                        aria-label="About the expression editor"
-                        href="https://docs.webstudio.is/university/foundations/expression-editor"
-                        target="_blank"
-                        rel="noreferrer"
-                        color="inherit"
-                        variant="inherit"
-                        size={13}
-                        css={{ flexShrink: 0 }}
-                      />
+                      {brandLink("docs") !== undefined && (
+                        <IconLink
+                          aria-label="About the expression editor"
+                          href={brandLink("docs")}
+                          target="_blank"
+                          rel="noreferrer"
+                          color="inherit"
+                          variant="inherit"
+                          size={13}
+                          css={{ flexShrink: 0 }}
+                        />
+                      )}
                     </Flex>
                     <Text>
                       Use the dot notation to access nested object values:

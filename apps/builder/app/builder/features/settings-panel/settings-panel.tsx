@@ -19,6 +19,7 @@ import { $dataSources, $instances, $props } from "~/shared/sync/data-stores";
 import { ExpressionCompletionScopeContext } from "~/builder/shared/expression-editor";
 import { getFormProgressCompletionScope } from "./form-context-preview";
 import { useCallback } from "react";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 export const SettingsPanel = ({
   selectedInstance,
@@ -64,16 +65,18 @@ export const SettingsPanel = ({
               and any other structured content. You can preview CMS on staging
               without upgrading.
             </Text>
-            <Flex align="center" gap={1}>
-              <UpgradeIcon />
-              <Link
-                color="inherit"
-                target="_blank"
-                href="https://webstudio.is/pricing"
-              >
-                Upgrade to Pro
-              </Link>
-            </Flex>
+            {hasBrandLink("pricing") && (
+              <Flex align="center" gap={1}>
+                <UpgradeIcon />
+                <Link
+                  color="inherit"
+                  target="_blank"
+                  href={brandLink("pricing")}
+                >
+                  Upgrade to Pro
+                </Link>
+              </Flex>
+            )}
           </PanelBanner>
         )}
       </Box>

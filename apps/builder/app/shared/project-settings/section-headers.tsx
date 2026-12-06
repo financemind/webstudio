@@ -31,6 +31,7 @@ import {
   responseHeaderNames,
 } from "./response-header-suggestions";
 import { getExistingRoutePaths, sectionSpacing } from "./utils";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 export const SectionHeaders = ({
   executeMutation = executeRuntimeMutation,
@@ -103,8 +104,8 @@ export const SectionHeaders = ({
               </Text>
               <br />
               <Text>
-                /* applies to every path; / applies only to the root. Webstudio
-                Cloud supplies CSP, X-Frame-Options, and Referrer-Policy when
+                /* applies to every path; / applies only to the root. The
+                platform supplies CSP, X-Frame-Options, and Referrer-Policy when
                 they are not set. X-Powered-By, X-Content-Type-Options, and
                 Strict-Transport-Security are managed by the platform and cannot
                 be configured here. Cookie, connection, and response-body
@@ -117,14 +118,16 @@ export const SectionHeaders = ({
                     Custom headers on a custom domain require Pro. Defaults and
                     staging are free.
                   </Text>
-                  <LinkButton
-                    color="primary"
-                    css={{ marginTop: theme.spacing[5], width: "100%" }}
-                    href="https://webstudio.is/pricing"
-                    target="_blank"
-                  >
-                    Upgrade
-                  </LinkButton>
+                  {hasBrandLink("pricing") && (
+                    <LinkButton
+                      color="primary"
+                      css={{ marginTop: theme.spacing[5], width: "100%" }}
+                      href={brandLink("pricing")}
+                      target="_blank"
+                    >
+                      Upgrade
+                    </LinkButton>
+                  )}
                 </>
               )}
             </>

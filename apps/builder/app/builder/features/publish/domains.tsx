@@ -45,6 +45,7 @@ import { $currentSystem } from "~/shared/system";
 import { getPublishUrl } from "./publish-url";
 import type { SessionPublish } from "./session-publishes";
 import { DomainStatusButton } from "./domain-status-button";
+import { brandLink } from "~/shared/brand";
 
 export type Domain = Project["domainsVirtual"][number];
 
@@ -433,15 +434,20 @@ const DomainItem = ({
               <Text>
                 Visit the admin console of your domain registrar (the website
                 you purchased your domain from) and create one CNAME record and
-                one TXT record with the values shown below.{" "}
-                <Link
-                  color="inherit"
-                  href="https://docs.webstudio.is/university/foundations/publishing-and-custom-domains"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Learn more.
-                </Link>
+                one TXT record with the values shown below.
+                {brandLink("docs") !== undefined && (
+                  <>
+                    {" "}
+                    <Link
+                      color="inherit"
+                      href={brandLink("docs")}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Learn more.
+                    </Link>
+                  </>
+                )}
               </Text>
             }
           >

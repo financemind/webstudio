@@ -27,6 +27,7 @@ import type {
   PageSettingsValues,
 } from "@webstudio-is/project-build/runtime";
 import { usePageSettingsText, type OnChange } from "./shared";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 const autoSelectHandler: FocusEventHandler<HTMLInputElement> = (event) =>
   event.target.select();
@@ -65,14 +66,16 @@ const PathField = ({
                     parameters and other features. You can publish to staging
                     for free; upgrade to Pro to publish to custom domains.
                   </Text>
-                  <LinkButton
-                    color="primary"
-                    css={{ marginTop: theme.spacing[5], width: "100%" }}
-                    target="_blank"
-                    href="https://webstudio.is/pricing"
-                  >
-                    Upgrade
-                  </LinkButton>
+                  {hasBrandLink("pricing") && (
+                    <LinkButton
+                      color="primary"
+                      css={{ marginTop: theme.spacing[5], width: "100%" }}
+                      target="_blank"
+                      href={brandLink("pricing")}
+                    >
+                      Upgrade
+                    </LinkButton>
+                  )}
                 </>
               )}
             </>
@@ -219,14 +222,16 @@ const RedirectField = ({
                     staging for free; upgrade to Pro to publish to custom
                     domains.
                   </Text>
-                  <LinkButton
-                    color="primary"
-                    css={{ marginTop: theme.spacing[5], width: "100%" }}
-                    target="_blank"
-                    href="https://webstudio.is/pricing"
-                  >
-                    Upgrade
-                  </LinkButton>
+                  {hasBrandLink("pricing") && (
+                    <LinkButton
+                      color="primary"
+                      css={{ marginTop: theme.spacing[5], width: "100%" }}
+                      target="_blank"
+                      href={brandLink("pricing")}
+                    >
+                      Upgrade
+                    </LinkButton>
+                  )}
                 </>
               )}
             </>

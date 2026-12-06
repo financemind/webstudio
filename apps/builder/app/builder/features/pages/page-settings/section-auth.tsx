@@ -19,6 +19,7 @@ import type {
   PageSettingsValues,
 } from "@webstudio-is/project-build/runtime";
 import type { OnChange } from "./shared";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 const emptyAuth: PageSettingsValues["auth"] = {
   login: "",
@@ -84,14 +85,16 @@ export const AuthSection = ({
                       staging for free; upgrade to Pro to publish to custom
                       domains.
                     </Text>
-                    <LinkButton
-                      color="primary"
-                      css={{ marginTop: theme.spacing[5], width: "100%" }}
-                      target="_blank"
-                      href="https://webstudio.is/pricing"
-                    >
-                      Upgrade
-                    </LinkButton>
+                    {hasBrandLink("pricing") && (
+                      <LinkButton
+                        color="primary"
+                        css={{ marginTop: theme.spacing[5], width: "100%" }}
+                        target="_blank"
+                        href={brandLink("pricing")}
+                      >
+                        Upgrade
+                      </LinkButton>
+                    )}
                   </>
                 )}
               </>

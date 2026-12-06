@@ -8,7 +8,6 @@ import {
 import { useStore } from "@nanostores/react";
 import {
   Button,
-  Link,
   Popover,
   PopoverContent,
   PopoverTitle,
@@ -978,11 +977,8 @@ export const PublishButton = ({ projectId }: PublishProps) => {
                 >
                   <span>Build data</span>
                 </Tooltip>{" "}
-                for publishing has been successfully created. Use{" "}
-                <Link href="https://docs.webstudio.is/university/self-hosting/cli">
-                  Webstudio&nbsp;CLI
-                </Link>{" "}
-                to generate the code.
+                for publishing has been successfully created. Use the CLI to
+                generate the code.
               </>
             );
           }
@@ -1173,7 +1169,7 @@ export const PublishButton = ({ projectId }: PublishProps) => {
       >
         <Tooltip
           side="bottom"
-          content={tooltipContent ?? "Publish to Webstudio Cloud"}
+          content={tooltipContent ?? "Publish"}
           sideOffset={Number.parseFloat(rawTheme.spacing[5])}
         >
           <PopoverTrigger asChild>

@@ -37,7 +37,7 @@ describe("getPublishValidationErrorMessage", () => {
     );
   });
 
-  test("locates a linked asset and points users to Webstudio MCP", () => {
+  test("locates a linked asset and retry", () => {
     const error = Object.assign(new Error("Wording can change"), {
       data: {
         issues: [
@@ -90,12 +90,12 @@ describe("getPublishValidationErrorMessage", () => {
         [parentFolder.id, parentFolder],
       ]) as never,
     });
-    expect(message).toContain("https://wstd.us/mcp");
+    expect(message).not.toContain("wstd.us");
     expect(message).toContain("Document ID: asset-id");
     expect(message).not.toContain("contact Webstudio support");
   });
 
-  test("includes the document ID and MCP link when asset metadata is unavailable", () => {
+  test("includes the document ID when asset metadata is unavailable", () => {
     const message = getPublishValidationErrorMessage(
       Object.assign(new Error("Wording can change"), {
         data: {
@@ -112,7 +112,7 @@ describe("getPublishValidationErrorMessage", () => {
       })
     );
 
-    expect(message).toContain("https://wstd.us/mcp");
+    expect(message).not.toContain("wstd.us");
     expect(message).toContain("Document ID: asset-id");
   });
 });

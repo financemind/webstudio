@@ -3,6 +3,7 @@ import { useStore } from "@nanostores/react";
 import { Main } from "../shared/layout";
 import { CreateProject } from "../projects/project-dialogs";
 import { $permissions } from "~/shared/nano-states";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 export const Welcome = ({
   currentWorkspaceId,
@@ -24,12 +25,11 @@ export const Welcome = ({
         </Text>
 
         <Flex align="center" gap="3">
-          <LinkButton
-            href="https://webstudio.is/marketplace/templates/"
-            target="_blank"
-          >
-            Start from a template
-          </LinkButton>
+          {hasBrandLink("templates") && (
+            <LinkButton href={brandLink("templates")} target="_blank">
+              Start from a template
+            </LinkButton>
+          )}
           {permissions.canCreateProject && (
             <CreateProject
               workspaceId={currentWorkspaceId}
@@ -38,16 +38,18 @@ export const Welcome = ({
           )}
         </Flex>
 
-        <iframe
-          width="560"
-          height="315"
-          src="https://www.youtube-nocookie.com/embed/W43QpuT3fW0?si=eGE-OU8emtIxzKPn"
-          title="YouTube video player"
-          frameBorder="0"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          referrerPolicy="strict-origin-when-cross-origin"
-          allowFullScreen
-        ></iframe>
+        {hasBrandLink("docs") && (
+          <iframe
+            width="560"
+            height="315"
+            src="https://www.youtube-nocookie.com/embed/W43QpuT3fW0?si=eGE-OU8emtIxzKPn"
+            title="YouTube video player"
+            frameBorder="0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+          ></iframe>
+        )}
       </Flex>
     </Main>
   );

@@ -45,19 +45,21 @@ import {
 import { CopyToClipboard } from "~/shared/copy-to-clipboard";
 import { useIds } from "../form-utils";
 import type { BuilderMode } from "../nano-states";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 const Item = (props: ComponentProps<typeof Flex>) => (
   <PanelContent as={Flex} direction="column" gap="1" {...props} />
 );
 
-const UpgradeLink = () => (
-  <Flex align="center" gap={1}>
-    <UpgradeIcon />
-    <Link color="inherit" target="_blank" href="https://webstudio.is/pricing">
-      Upgrade
-    </Link>
-  </Flex>
-);
+const UpgradeLink = () =>
+  hasBrandLink("pricing") ? (
+    <Flex align="center" gap={1}>
+      <UpgradeIcon />
+      <Link color="inherit" target="_blank" href={brandLink("pricing")}>
+        Upgrade
+      </Link>
+    </Flex>
+  ) : null;
 
 export const ShareLinkSecurityNotice = () => (
   <PanelBanner variant="warning">

@@ -50,13 +50,14 @@ export const getPublishValidationErrorMessage = (
               .replace("Root / ", "")
               .replaceAll(" / ", " > ")}`;
       return [
-        `Publish validation couldn’t read “${formatAssetName(asset)}” in ${location}.`,
-        "Try again. If it continues, investigate this document with Webstudio MCP:",
-        "https://wstd.us/mcp",
+        `Publish validation couldn’t read “${formatAssetName(
+          asset
+        )}” in ${location}.`,
+        "Try again.",
         `Document ID: ${documentId}.`,
       ].join(" ");
     }
-    return `Publish validation couldn’t read a linked file in Content Assets. Try again. If it continues, investigate this document with Webstudio MCP: https://wstd.us/mcp. Document ID: ${documentId}.`;
+    return `Publish validation couldn’t read a linked file in Content Assets. Try again. Document ID: ${documentId}.`;
   }
   return message ?? "Publish validation failed";
 };

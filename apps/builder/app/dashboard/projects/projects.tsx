@@ -33,6 +33,7 @@ import {
 import { AlertIcon } from "@webstudio-is/icons";
 import { getSeatSuspendedMessage } from "~/shared/notifications/seat-suspended";
 import { ProjectsList } from "./projects-list";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 export const ProjectsGrid = ({
   projects,
@@ -146,12 +147,11 @@ export const Projects = (props: ProjectsProps) => {
             </ToggleGroupButton>
           </ToggleGroup>
           <SortSelect value={sortState} onValueChange={handleSortChange} />
-          <LinkButton
-            href="https://webstudio.is/marketplace/templates/"
-            target="_blank"
-          >
-            Use template
-          </LinkButton>
+          {hasBrandLink("templates") && (
+            <LinkButton href={brandLink("templates")} target="_blank">
+              Use template
+            </LinkButton>
+          )}
           {permissions.canCreateProject && (
             <CreateProject workspaceId={props.currentWorkspaceId} />
           )}

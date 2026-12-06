@@ -11,6 +11,7 @@ import {
 
 import { $project } from "~/shared/sync/data-stores";
 import { $permissions } from "~/shared/nano-states";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 export const domainToPublishName = "domainToPublish[]";
 
@@ -96,13 +97,15 @@ export const DomainCheckbox = (props: DomainCheckboxProps) => {
             <br />
             Upgrade to Pro account to publish to each domain individually.
             <br /> <br />
-            <LinkButton
-              color="primary"
-              href="https://webstudio.is/pricing"
-              target="_blank"
-            >
-              Upgrade
-            </LinkButton>
+            {hasBrandLink("pricing") && (
+              <LinkButton
+                color="primary"
+                href={brandLink("pricing")}
+                target="_blank"
+              >
+                Upgrade
+              </LinkButton>
+            )}
           </>
         </Flex>
       </Text>

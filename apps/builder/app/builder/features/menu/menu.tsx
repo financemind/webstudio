@@ -36,6 +36,7 @@ import { UpgradeIcon } from "@webstudio-is/icons";
 import { $settings, setSetting } from "~/builder/shared/client-settings";
 import { help } from "~/shared/help";
 import { ColorSchemeMenu } from "~/shared/color-scheme-menu";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 const ViewMenuItem = () => {
   const { navigatorLayout } = useStore($settings);
@@ -298,12 +299,12 @@ export const Menu = ({ defaultOpen }: { defaultOpen?: boolean } = {}) => {
           </DropdownMenuSubContent>
         </DropdownMenuSub>
 
-        {purchases.length === 0 && (
+        {purchases.length === 0 && hasBrandLink("pricing") && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={() => {
-                window.open("https://webstudio.is/pricing");
+                window.open(brandLink("pricing"));
               }}
               css={{ gap: theme.spacing[3] }}
             >

@@ -100,6 +100,7 @@ import {
   getStaticPublishStatusDisplay,
 } from "./publish-status";
 import { DomainStatusButton } from "./domain-status-button";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 type PublishUiState = {
   isPublishing: boolean;
@@ -718,13 +719,15 @@ const UpgradeBanner = ({
         <Text variant="regularBold">
           Upgrade to publish more than {maxDailyPublishesPerUser} times per day:
         </Text>
-        <LinkButton
-          color="primary"
-          href="https://webstudio.is/pricing"
-          target="_blank"
-        >
-          Upgrade
-        </LinkButton>
+        {hasBrandLink("pricing") && (
+          <LinkButton
+            color="primary"
+            href={brandLink("pricing")}
+            target="_blank"
+          >
+            Upgrade
+          </LinkButton>
+        )}
       </PanelBanner>
     );
   }
@@ -777,16 +780,14 @@ const UpgradeBanner = ({
         <Text>
           You can delete these features or upgrade to publish to custom domains.
         </Text>
-        <Flex align="center" gap={1}>
-          <UpgradeIcon />
-          <Link
-            color="inherit"
-            target="_blank"
-            href="https://webstudio.is/pricing"
-          >
-            Upgrade to Pro
-          </Link>
-        </Flex>
+        {hasBrandLink("pricing") && (
+          <Flex align="center" gap={1}>
+            <UpgradeIcon />
+            <Link color="inherit" target="_blank" href={brandLink("pricing")}>
+              Upgrade to Pro
+            </Link>
+          </Flex>
+        )}
       </PanelBanner>
     );
   }
@@ -799,16 +800,14 @@ const UpgradeBanner = ({
           </Text>{" "}
           to add unlimited domains and publish to each domain individually.
         </Text>
-        <Flex align="center" gap={1}>
-          <UpgradeIcon />
-          <Link
-            color="inherit"
-            target="_blank"
-            href="https://webstudio.is/pricing"
-          >
-            Upgrade to Pro
-          </Link>
-        </Flex>
+        {hasBrandLink("pricing") && (
+          <Flex align="center" gap={1}>
+            <UpgradeIcon />
+            <Link color="inherit" target="_blank" href={brandLink("pricing")}>
+              Upgrade to Pro
+            </Link>
+          </Flex>
+        )}
       </PanelBanner>
     );
   }
@@ -1062,18 +1061,20 @@ export const ExportContent = (props: { flow: StaticPublishUiState }) => {
             flow={props.flow}
           />
           <div />
-          <Text color="subtle">
-            Learn about deploying static sites{" "}
-            <Link
-              variant="inherit"
-              color="inherit"
-              href="https://wstd.us/ssg"
-              target="_blank"
-              rel="noreferrer"
-            >
-              here
-            </Link>
-          </Text>
+          {hasBrandLink("ssg") && (
+            <Text color="subtle">
+              Learn about deploying static sites{" "}
+              <Link
+                variant="inherit"
+                color="inherit"
+                href={brandLink("ssg")}
+                target="_blank"
+                rel="noreferrer"
+              >
+                here
+              </Link>
+            </Text>
+          )}
         </Grid>
       )}
 
@@ -1125,8 +1126,8 @@ export const ExportContent = (props: { flow: StaticPublishUiState }) => {
                 Step 2
               </Text>
               <Text color="subtle">
-                Run this command in your Terminal to install Webstudio CLI and
-                sync your project.
+                Run this command in your Terminal to install the CLI and sync
+                your project.
               </Text>
             </Grid>
             <Flex gap={2}>
@@ -1183,20 +1184,22 @@ export const ExportContent = (props: { flow: StaticPublishUiState }) => {
             </Flex>
           </Grid>
 
-          <Grid columns={1} gap={1}>
-            <Text color="subtle">
-              Read the detailed documentation{" "}
-              <Link
-                variant="inherit"
-                color="inherit"
-                href="https://wstd.us/cli"
-                target="_blank"
-                rel="noreferrer"
-              >
-                here
-              </Link>
-            </Text>
-          </Grid>
+          {hasBrandLink("cli") && (
+            <Grid columns={1} gap={1}>
+              <Text color="subtle">
+                Read the detailed documentation{" "}
+                <Link
+                  variant="inherit"
+                  color="inherit"
+                  href={brandLink("cli")}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  here
+                </Link>
+              </Text>
+            </Grid>
+          )}
         </Grid>
       )}
     </PanelContent>

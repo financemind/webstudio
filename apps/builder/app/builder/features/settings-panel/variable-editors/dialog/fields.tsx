@@ -216,8 +216,7 @@ export const TypeField = ({
     {
       value: "email-resource",
       label: getResourceTypeLabel("Email resource"),
-      description:
-        "Send a plain-text email through Webstudio Cloud when a Form is submitted.",
+      description: "Send a plain-text email when a Form is submitted.",
     },
     {
       value: "sitemap-resource",
@@ -237,7 +236,10 @@ export const TypeField = ({
     <Grid gap="1">
       <Label>Type</Label>
       <Select
-        options={Array.from(options.keys())}
+        options={Array.from(options.keys()).filter(
+          // sending email relies on the upstream cloud service
+          (option) => option !== "email-resource" || value === "email-resource"
+        )}
         getLabel={(option: VariableType) => options.get(option)?.label}
         getItemProps={(option) => ({
           disabled: options.get(option)?.disabled,
