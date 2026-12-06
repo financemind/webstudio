@@ -148,3 +148,45 @@ export const fieldLocked = (_field: FieldDefinition, hasItems: boolean) => ({
   ref: hasItems,
   remove: hasItems,
 });
+
+export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
+  plainText: "Plain text",
+  richText: "Rich text",
+  image: "Image",
+  link: "Link",
+  number: "Number",
+  date: "Date",
+  switch: "Switch",
+  option: "Option",
+  reference: "Reference",
+  multiReference: "Multi-reference",
+};
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** ISO string to the `YYYY-MM-DDTHH:mm` value of a datetime-local input (local time). */
+export const isoToLocalInput = (iso: unknown): string => {
+  if (typeof iso !== "string") {
+    return "";
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate()
+  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+/** A datetime-local value (local time) to an ISO string, or undefined when empty or invalid. */
+export const localInputToIso = (value: string): string | undefined => {
+  if (value === "") {
+    return undefined;
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+};
+
+/** Link targets the rich text editor accepts. */
+export const isSafeLinkUrl = (url: string): boolean =>
+  /^(https?:\/\/|mailto:|tel:|\/(?!\/))/i.test(url.trim());

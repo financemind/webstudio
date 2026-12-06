@@ -9,6 +9,9 @@ import {
   formFromItem,
   itemWriteFromForm,
   newField,
+  isoToLocalInput,
+  isSafeLinkUrl,
+  localInputToIso,
   slugify,
   visibleFields,
 } from "./model";
@@ -153,5 +156,31 @@ describe("helpers", () => {
   });
   test("slugify handles Swedish letters", () => {
     expect(slugify("Årsstämma Ö")).toBe("arsstamma-o");
+  });
+  test("datetime-local conversion round-trips", () => {
+    const iso = "2030-05-06T07:08:00.000Z";
+    expect(localInputToIso(isoToLocalInput(iso))).toBe(iso);
+    expect(isoToLocalInput(undefined)).toBe("");
+    expect(isoToLocalInput("nope")).toBe("");
+    expect(localInputToIso("")).toBeUndefined();
+  });
+  test("isSafeLinkUrl accepts only safe targets", () => {
+    for (const ok of [
+      "https://a.se",
+      "http://a.se",
+      "mailto:a@b.se",
+      "tel:+4670",
+      "/om-oss",
+    ]) {
+      expect(isSafeLinkUrl(ok)).toBe(true);
+    }
+    for (const bad of [
+      "javascript:alert(1)",
+      "//evil.com",
+      "data:text/html,x",
+      "ftp://x",
+    ]) {
+      expect(isSafeLinkUrl(bad)).toBe(false);
+    }
   });
 });
