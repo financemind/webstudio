@@ -29,7 +29,17 @@ For an interactive shell: install the Session Manager plugin (`brew install --ca
 
 1. Push to `main` of financemind/webstudio.
 2. On the server as `ubuntu`: `cd ~/webstudio && ops/deploy.sh` (through SSM as above, with an executionTimeout of about 1800 s). It prints `Deployed <sha>`.
-   `ops/build.sh` builds into `apps/builder/build.a` or `build.b` and flips the `build` symlink, so a failed build leaves the running one alone. Roll back by pointing `build` at the other directory and running `sudo systemctl restart webstudio-builder`.
+   Before migrating, it dumps the database to `~/backups/webstudio-<UTC>.sql.gz` (newest 5 kept; skipped on a first deploy).
+   If the new build does not answer `/login` or serve an asset, it rolls back by itself: points `build` at the previous directory, restarts the service, prints `Rolled back to <dir>` and exits 1.
+   `ops/build.sh` builds into `apps/builder/build.a` or `build.b` and flips the `build` symlink, so a failed build leaves the running one alone. To roll back by hand, point `build` at the other directory and running `sudo systemctl restart webstudio-builder`.
+
+If the service won't start after a deploy (for example a migration crashed and left a lock), read `journalctl -u webstudio-builder -n 100`. Restore a dump with `gunzip -c ~/backups/<file> | docker compose ... exec -T db psql` only after taking an EC2 snapshot.
+
+## Network and secrets
+
+- Everything listens on loopback: the builder binds `HOST=127.0.0.1` (port 3000, behind Caddy), and Postgres and PostgREST are published on `127.0.0.1` only (`ops/compose.loopback.yaml`).
+- `ops/start-builder.sh` serves with `ops/serve.mjs` (remix-serve plus express `trust proxy`) so the https origin from Caddy is seen.
+- `AUTH_SECRET`, `AUTH_WS_CLIENT_ID` and `AUTH_WS_CLIENT_SECRET` must be in `apps/builder/.env.development` (`ops/new-env.sh` writes them). Start refuses if `AUTH_SECRET` is `0000` or under 32 characters, or `AUTH_WS_CLIENT_SECRET` is missing, `12345678` or under 32 characters. The WS client secret signs collab tokens and OAuth codes.
 
 ## Local development
 
@@ -59,4 +69,4 @@ Our changes to upstream code: `apps/builder/vite.config.ts` (`WEBSTUDIO_SELF_HOS
 
 ## Not set up on purpose
 
-Publishing, CI, S3, email, backups beyond snapshots, client access. Client access would need OAuth with an allowlist and publishing this fork's source (AGPL §13).
+Publishing, CI, S3, email, offsite backups (only the local dumps above and EBS snapshots), client access. Client access would need OAuth with an allowlist and publishing this fork's source (AGPL §13).
