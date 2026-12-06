@@ -1,5 +1,7 @@
-import { lookup as dnsLookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { lookup as dnsLookup } from "node:dns";
+import { lookup as dnsLookupAsync } from "node:dns/promises";
+import { BlockList, isIP } from "node:net";
+import { Agent, fetch as undiciFetch } from "undici";
 import { WEBFLOW_IMAGE_HOSTS } from "./webflow";
 
 export type ImageFetchResult =
@@ -11,11 +13,6 @@ export type ImageFetchDeps = {
   lookup: (hostname: string) => Promise<Array<{ address: string }>>;
 };
 
-const defaultDeps: ImageFetchDeps = {
-  fetch: (...args) => globalThis.fetch(...args),
-  lookup: (hostname) => dnsLookup(hostname, { all: true, verbatim: true }),
-};
-
 const IMAGE_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -25,43 +22,125 @@ const IMAGE_TYPES = new Set([
 ]);
 const MAX_REDIRECTS = 3;
 
-const ipv4Public = (address: string) => {
-  const [a, b] = address.split(".").map(Number) as [number, number];
-  if (a === 0 || a === 10 || a === 127) return false;
-  if (a === 100 && b >= 64 && b <= 127) return false; // CGNAT
-  if (a === 169 && b === 254) return false; // link-local, cloud metadata
-  if (a === 172 && b >= 16 && b <= 31) return false;
-  if (a === 192 && b === 168) return false;
-  if (a === 192 && b === 0) return false;
-  if (a === 198 && (b === 18 || b === 19)) return false;
-  if (a >= 224) return false; // multicast and reserved
-  return true;
-};
+// Separate lists: node matches IPv4 addresses against IPv6 rules like ::/96.
+const notPublic4 = new BlockList();
+const notPublic6 = new BlockList();
+for (const [net, prefix] of [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  ["224.0.0.0", 4],
+  ["240.0.0.0", 4],
+] as const) {
+  notPublic4.addSubnet(net, prefix, "ipv4");
+}
+for (const [net, prefix] of [
+  ["::", 128],
+  ["::1", 128],
+  ["::", 96], // IPv4-compatible
+  ["::ffff:0:0", 96], // IPv4-mapped
+  ["::ffff:0:0:0", 96], // IPv4-translated
+  ["64:ff9b::", 96],
+  ["64:ff9b:1::", 48],
+  ["100::", 64],
+  ["2001::", 32], // Teredo
+  ["2001:db8::", 32],
+  ["2002::", 16], // 6to4
+  ["fc00::", 7],
+  ["fe80::", 10],
+  ["fec0::", 10],
+  ["ff00::", 8],
+] as const) {
+  notPublic6.addSubnet(net, prefix, "ipv6");
+}
 
 export const isPublicAddress = (address: string): boolean => {
   const version = isIP(address);
-  if (version === 4) {
-    return ipv4Public(address);
-  }
-  if (version !== 6) {
+  if (version === 0) {
     return false;
   }
-  const lower = address.toLowerCase();
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-  if (mapped !== null) {
-    return ipv4Public(mapped[1]!);
-  }
-  if (lower === "::" || lower === "::1") return false;
-  if (/^f[cd]/.test(lower)) return false; // unique local fc00::/7
-  if (/^fe[89ab]/.test(lower)) return false; // link-local fe80::/10
-  if (lower.startsWith("ff")) return false; // multicast
-  return true;
+  return version === 4
+    ? notPublic4.check(address, "ipv4") === false
+    : notPublic6.check(address, "ipv6") === false;
 };
+
+type Answer = { address: string; family: number };
+type LookupCallback = (
+  err: Error | null,
+  address?: string | Answer[],
+  family?: number
+) => void;
+
+/**
+ * A dns lookup for net.connect that only yields public addresses, so the
+ * address that was checked is the address that is connected to.
+ */
+export const checkedLookupWith =
+  (resolve: (hostname: string) => Promise<Answer[]>) =>
+  (hostname: string, options: { all?: boolean }, callback: LookupCallback) => {
+    resolve(hostname).then(
+      (answers) => {
+        if (
+          answers.length === 0 ||
+          answers.some(({ address }) => isPublicAddress(address) === false)
+        ) {
+          callback(new Error("Host resolves to a private address"));
+          return;
+        }
+        if (options?.all) {
+          callback(null, answers);
+          return;
+        }
+        callback(null, answers[0]!.address, answers[0]!.family);
+      },
+      (error) =>
+        callback(error instanceof Error ? error : new Error(String(error)))
+    );
+  };
+
+export const checkedLookup = checkedLookupWith((hostname) =>
+  dnsLookupAsync(hostname, { all: true, verbatim: true })
+);
+
+const agent = new Agent({
+  connect: { lookup: checkedLookup as unknown as typeof dnsLookup },
+});
+
+const defaultDeps: ImageFetchDeps = {
+  fetch: ((input: unknown, init?: unknown) =>
+    undiciFetch(input as Parameters<typeof undiciFetch>[0], {
+      ...(init as Parameters<typeof undiciFetch>[1]),
+      dispatcher: agent,
+    })) as unknown as typeof fetch,
+  lookup: (hostname) => dnsLookupAsync(hostname, { all: true, verbatim: true }),
+};
+
+const abortable = <T>(promise: Promise<T>, signal: AbortSignal) =>
+  new Promise<T>((resolve, reject) => {
+    if (signal.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    signal.addEventListener("abort", () => reject(signal.reason), {
+      once: true,
+    });
+    promise.then(resolve, reject);
+  });
 
 /** Returns a reason the URL may not be fetched, or undefined when it may. */
 const refuseUrl = async (
   url: URL,
-  deps: ImageFetchDeps
+  deps: ImageFetchDeps,
+  signal: AbortSignal
 ): Promise<string | undefined> => {
   if (
     url.protocol !== "https:" ||
@@ -74,7 +153,7 @@ const refuseUrl = async (
   }
   let addresses: Array<{ address: string }>;
   try {
-    addresses = await deps.lookup(url.hostname);
+    addresses = await abortable(deps.lookup(url.hostname), signal);
   } catch {
     return "Image host not found";
   }
@@ -87,7 +166,12 @@ const refuseUrl = async (
 };
 
 const fileName = (url: URL, type: string) => {
-  const last = decodeURIComponent(url.pathname.split("/").pop() ?? "");
+  let last = url.pathname.split("/").pop() ?? "";
+  try {
+    last = decodeURIComponent(last);
+  } catch {
+    last = "";
+  }
   const safe = last.replace(/[^A-Za-z0-9._-]/g, "_").slice(-100);
   return safe || `image.${type.split("/")[1]}`;
 };
@@ -103,12 +187,12 @@ export const fetchWebflowImage = async (
   } catch {
     return { ok: false, reason: "Not a valid image url" };
   }
-  const refused = await refuseUrl(url, deps);
-  if (refused !== undefined) {
-    return { ok: false, reason: refused };
-  }
   const signal = AbortSignal.timeout(limits.timeoutMs);
   try {
+    const refused = await refuseUrl(url, deps, signal);
+    if (refused !== undefined) {
+      return { ok: false, reason: refused };
+    }
     for (let hop = 0; ; hop++) {
       const response = await deps.fetch(url, {
         redirect: "manual",
@@ -128,7 +212,7 @@ export const fetchWebflowImage = async (
         } catch {
           return { ok: false, reason: "Redirect to a host that isn't allowed" };
         }
-        if ((await refuseUrl(next, deps)) !== undefined) {
+        if ((await refuseUrl(next, deps, signal)) !== undefined) {
           return { ok: false, reason: "Redirect to a host that isn't allowed" };
         }
         url = next;
@@ -170,6 +254,9 @@ export const fetchWebflowImage = async (
           return { ok: false, reason: "Image is larger than the limit" };
         }
         chunks.push(value as Uint8Array<ArrayBuffer>);
+      }
+      if (total === 0) {
+        return { ok: false, reason: "Image is empty" };
       }
       return {
         ok: true,
