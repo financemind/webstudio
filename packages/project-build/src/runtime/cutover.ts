@@ -173,11 +173,6 @@ export const builderRuntimeCutoverManifests = [
     callers: ["MCP/CLI runtime UI authoring"] as const,
   },
   {
-    family: "cms-template-page",
-    operationIds: ["cms.createTemplatePage"] as const,
-    callers: ["Builder CMS panel"] as const,
-  },
-  {
     family: "text-content-mutations",
     operationIds: [
       "instances.updateText",

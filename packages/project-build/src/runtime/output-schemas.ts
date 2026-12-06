@@ -587,7 +587,7 @@ export const runtimeOutputSchemas = {
     unsupportedConversions: z.array(unsupportedRuntimeConversion),
     warnings: expressionWarnings,
   }),
-  "cms.createTemplatePage": looseObject({
+  "system.createCmsTemplatePage": looseObject({
     pageId: id,
     rootInstanceId: id,
     resourceId: id,

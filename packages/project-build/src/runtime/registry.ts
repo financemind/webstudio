@@ -1273,17 +1273,6 @@ export const builderRuntimeOperations = [
       runtimeUi.integrateRuntimeUi(state, input, context)
   ),
   runtimeOperation(
-    "cms.createTemplatePage",
-    api("create-cms-template-page", "createCmsTemplatePage"),
-    mutationContract({
-      readNamespaces: components.componentInsertReadNamespaces,
-      writeNamespaces: components.componentInsertReadNamespaces,
-    }),
-    cmsTemplate.cmsTemplatePageInput,
-    ({ state, input, context }) =>
-      cmsTemplate.createCmsTemplatePage(state, input, context)
-  ),
-  runtimeOperation(
     "instances.insertComponent",
     api("insert-component", "insertComponent"),
     mutationContract({
@@ -2519,6 +2508,18 @@ const internalBuilderRuntimeOperations = [
     }),
     migrations.migrateLoadedDataInput,
     ({ state }) => migrations.migrateLoadedData(state)
+  ),
+  runtimeOperation(
+    "system.createCmsTemplatePage",
+    api("create-cms-template-page", "createCmsTemplatePage"),
+    // The read list is reused for writes: the op writes pages plus every component-insert namespace.
+    mutationContract({
+      readNamespaces: components.componentInsertReadNamespaces,
+      writeNamespaces: components.componentInsertReadNamespaces,
+    }),
+    cmsTemplate.cmsTemplatePageInput,
+    ({ state, input, context }) =>
+      cmsTemplate.createCmsTemplatePage(state, input, context)
   ),
 ] as const satisfies readonly BuilderRuntimeOperation[];
 

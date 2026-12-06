@@ -76,7 +76,7 @@ type Result = {
 
 const run = (from: BuilderState = state, value: unknown = input) =>
   executeBuilderRuntimeOperation({
-    id: "cms.createTemplatePage",
+    id: "system.createCmsTemplatePage",
     state: from,
     input: value,
     context: createContext(),
@@ -87,7 +87,7 @@ const apply = (mutation: BuilderRuntimeMutation<Result>, from = state) =>
     { id: "cms-template", payload: mutation.payload },
   ]).state;
 
-describe("cms.createTemplatePage", () => {
+describe("system.createCmsTemplatePage", () => {
   test("creates the page, resource, body and settings in one mutation", () => {
     const pagesBefore = state.pages.pages.size;
     const mutation = run();
@@ -150,5 +150,17 @@ describe("cms.createTemplatePage", () => {
     const next = apply(run());
     expect(() => run(next)).toThrow(/already in use/);
     expect(next.pages!.pages.size).toBe(state.pages.pages.size + 1);
+  });
+
+  test("a failure after page, resource and body are staged aborts the whole operation", () => {
+    // the syntax error is only caught when the last stage parses page settings
+    const before = structuredClone(state);
+    expect(() => run(state, { ...input, status: "newsSvItem.ok ?" })).toThrow();
+    // no mutation is returned and the input state is untouched
+    expect(state).toEqual(before);
+    // the same input with a valid status succeeds, so only the status failed
+    expect(
+      run(state, { ...input, status: "newsSvItem.ok ? 200 : 404" }).kind
+    ).toBe("mutation");
   });
 });

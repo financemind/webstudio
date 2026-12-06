@@ -2667,7 +2667,6 @@ describe("builder runtime registry", () => {
       ["pageTree.move", {}],
       ["pageTree.reparentOrphans", "invalid"],
       ["runtimeUi.integrate", {}],
-      ["cms.createTemplatePage", {}],
       ["instances.insertComponent", { parentInstanceId: "body" }],
       ["instances.insertMdxText", { parentInstanceId: "body" }],
       ["instances.insertCollection", { parentInstanceId: "body" }],
@@ -2891,39 +2890,6 @@ describe("builder runtime registry", () => {
         {
           ...createResourceCollectionIntegrationFixture().input,
           retainedBehavior: [],
-        },
-      ],
-      [
-        "cms.createTemplatePage",
-        {
-          name: "News template",
-          path: "/news/:slug",
-          resourceName: "newsItem",
-          url: '"https://cms.example/api/public/p1/news/" + system.params.slug',
-          searchParams: [{ name: "locale", value: "sv" }],
-          title: '"News"',
-          status: "newsItem.ok ? 200 : 404",
-          language: '"sv"',
-          bodyFragment: {
-            children: [{ type: "id", value: "main" }],
-            instances: [
-              {
-                type: "instance",
-                id: "main",
-                component: "ws:element",
-                tag: "main",
-                children: [],
-              },
-            ],
-            props: [],
-            dataSources: [],
-            resources: [],
-            styleSources: [],
-            styleSourceSelections: [],
-            styles: [],
-            breakpoints: [],
-            assets: [],
-          },
         },
       ],
       [
