@@ -1,52 +1,17 @@
-import {
-  ContentIcon,
-  DiscordIcon,
-  YoutubeIcon,
-  XLogoIcon,
-  BlueskyIcon,
-  FacebookIcon,
-  LinkedinIcon,
-  RedditIcon,
-} from "@webstudio-is/icons";
+import { GithubIcon } from "@webstudio-is/icons";
+import { brand } from "./brand";
 
-export const socialLinks = [
-  { label: "X", url: "https://x.com/getwebstudio", icon: <XLogoIcon /> },
-  {
-    label: "Bluesky",
-    url: "https://bsky.app/profile/webstudio.is",
-    icon: <BlueskyIcon />,
-  },
-  {
-    label: "Facebook",
-    url: "https://www.facebook.com/webstudiois",
-    icon: <FacebookIcon />,
-  },
-  {
-    label: "LinkedIn",
-    url: "https://www.linkedin.com/company/getwebstudio/",
-    icon: <LinkedinIcon />,
-  },
-  {
-    label: "Reddit",
-    url: "https://www.reddit.com/r/webstudio/",
-    icon: <RedditIcon />,
-  },
-] as const;
+/** Social profiles of the upstream vendor do not apply to this brand. */
+export const socialLinks: ReadonlyArray<{
+  label: string;
+  url: string;
+  icon: React.ReactNode;
+}> = [];
 
 export const help = [
   {
-    label: "Video tutorials",
-    url: "https://wstd.us/101",
-    icon: <YoutubeIcon />,
-  },
-  {
-    label: "Docs",
-    url: "https://docs.webstudio.is/",
-    icon: <ContentIcon />,
-  },
-  {
-    label: "Community",
-    url: "https://wstd.us/community",
-    icon: <DiscordIcon />,
+    label: "Source code",
+    url: brand.sourceCodeUrl,
+    icon: <GithubIcon />,
   },
 ] as const;
