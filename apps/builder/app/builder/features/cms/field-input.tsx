@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Button,
   Checkbox,
@@ -22,6 +22,7 @@ type Props = {
   error?: string;
   collections: CmsCollection[];
   disabled?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 };
 
 type RefOption = { id: string; name: string };
@@ -36,6 +37,7 @@ const useRefOptions = (
   selected: string[]
 ): RefOption[] => {
   const [options, setOptions] = useState<RefOption[]>([]);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (collectionId === undefined) {
       return;
@@ -45,6 +47,7 @@ const useRefOptions = (
       if (cancelled || result.ok === false) {
         return;
       }
+      setLoaded(true);
       setOptions(
         result.data.docs.map((doc) => ({
           id: doc.id,
@@ -57,7 +60,7 @@ const useRefOptions = (
     };
   }, [collectionId]);
   // a selected id beyond the first 100 items stays visible, labelled with its id
-  const missing = selected
+  const missing = (loaded ? selected : [])
     .filter((id) => options.some((o) => o.id === id) === false)
     .map((id) => ({ id, name: id }));
   return [...options, ...missing];
@@ -67,8 +70,17 @@ const ImageInput = ({
   value,
   onChange,
   disabled,
-}: Pick<Props, "value" | "onChange" | "disabled">) => {
-  const [busy, setBusy] = useState(false);
+  onBusyChange,
+}: Pick<Props, "value" | "onChange" | "disabled" | "onBusyChange">) => {
+  const [busy, setBusyState] = useState(false);
+  const notify = useRef(onBusyChange);
+  notify.current = onBusyChange;
+  const setBusy = (next: boolean) => {
+    setBusyState(next);
+    notify.current?.(next);
+  };
+  // release the editor lock if this input goes away mid-upload
+  useEffect(() => () => notify.current?.(false), []);
   const [name, setName] = useState<string>();
   const id = asString(value);
   const upload = async (file: File | undefined) => {
@@ -209,7 +221,13 @@ const LinkInput = ({
   );
 };
 
-const control = ({ field, value, onChange, disabled }: Props): ReactNode => {
+const control = ({
+  field,
+  value,
+  onChange,
+  disabled,
+  onBusyChange,
+}: Props): ReactNode => {
   switch (field.type) {
     case "plainText":
       return (
@@ -279,7 +297,12 @@ const control = ({ field, value, onChange, disabled }: Props): ReactNode => {
       );
     case "image":
       return (
-        <ImageInput value={value} onChange={onChange} disabled={disabled} />
+        <ImageInput
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+          onBusyChange={onBusyChange}
+        />
       );
     case "reference":
     case "multiReference":

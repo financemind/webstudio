@@ -99,6 +99,14 @@ const Toolbar = ({ disabled }: { disabled?: boolean }) => {
   );
 };
 
+const EditableSync = ({ disabled }: { disabled?: boolean }) => {
+  const [editor] = useLexicalComposerContext();
+  useEffect(() => {
+    editor.setEditable(disabled !== true);
+  }, [editor, disabled]);
+  return null;
+};
+
 // Loads the initial HTML once; later edits come from the user, not from props.
 const InitialHtml = ({ html }: { html: string }) => {
   const [editor] = useLexicalComposerContext();
@@ -194,6 +202,7 @@ export const RichTextEditor = ({
       <HistoryPlugin />
       <ListPlugin />
       <LinkPlugin validateUrl={isSafeLinkUrl} />
+      <EditableSync disabled={disabled} />
       <InitialHtml html={initialHtml} />
       <OnChangePlugin ignoreSelectionChange onChange={handleChange} />
     </LexicalComposer>

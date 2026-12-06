@@ -65,6 +65,8 @@ export const ItemEditor = ({
     itemId: string;
     locale: Locale;
   }>();
+  const lastKey = useRef<string>();
+  const [uploading, setUploading] = useState<Set<string>>(new Set());
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -77,7 +79,11 @@ export const ItemEditor = ({
     (loadedFor?.itemId === itemId && loadedFor.locale === locale);
   const editable = canEditItems(permit);
   const inputsDisabled =
-    editable === false || loading || ready === false || busy;
+    editable === false ||
+    loading ||
+    ready === false ||
+    busy ||
+    uploading.size > 0;
 
   const fail = useCallback(
     (error: ApiError) => {
@@ -95,13 +101,16 @@ export const ItemEditor = ({
     setErrors({});
     setBanner(undefined);
     setDirty(false);
-    // never leave the previous item's data in the form while loading
-    setItem(undefined);
-    setForm(emptyForm);
-    setLoadedFor(undefined);
-    if (itemId === undefined) {
+    // clear only when the item or locale changes; a same-item reload (after a
+    // save) keeps the form visible, disabled while loading
+    const key = `${itemId ?? ""}|${locale}`;
+    if (key !== lastKey.current) {
+      lastKey.current = key;
       setItem(undefined);
       setForm(emptyForm);
+      setLoadedFor(undefined);
+    }
+    if (itemId === undefined) {
       setLoading(false);
       return;
     }
@@ -260,6 +269,11 @@ export const ItemEditor = ({
         <Flex direction="column" gap="3" css={{ padding: 12 }}>
           {banner !== undefined && <Text color="destructive">{banner}</Text>}
           {loading && <Text color="subtle">Loading…</Text>}
+          {ready === false && loading === false && itemId !== undefined && (
+            <Button type="button" color="neutral" onClick={reload}>
+              Retry
+            </Button>
+          )}
           {ready && (
             <>
               <Flex direction="column" gap="1">
@@ -291,6 +305,17 @@ export const ItemEditor = ({
                   collections={collections}
                   disabled={inputsDisabled}
                   onChange={(value) => setValue(field.id, value)}
+                  onBusyChange={(isBusy) =>
+                    setUploading((current) => {
+                      const next = new Set(current);
+                      if (isBusy) {
+                        next.add(field.id);
+                      } else {
+                        next.delete(field.id);
+                      }
+                      return next;
+                    })
+                  }
                 />
               ))}
               {editable && (
