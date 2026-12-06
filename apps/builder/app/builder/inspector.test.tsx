@@ -26,7 +26,7 @@ test("shows and truncates the instance label and JSX component name", () => {
     new Map([
       ["Heading", headingMeta],
       ["HeadingBlaBlubbWithALongComponentName", headingMeta],
-      ["@webstudio-is/sdk-components-animation:AnimateChildren", headingMeta],
+      ["@webstudio-is/sdk-components-react-radix:AnimateChildren", headingMeta],
     ])
   );
   const container = document.createElement("div");
@@ -123,7 +123,7 @@ test("shows and truncates the instance label and JSX component name", () => {
         instance={{
           type: "instance",
           id: "animate-children",
-          component: "@webstudio-is/sdk-components-animation:AnimateChildren",
+          component: "@webstudio-is/sdk-components-react-radix:AnimateChildren",
           children: [],
         }}
       />

@@ -575,7 +575,7 @@ test("native options reveal the closest select using effective values and HTML t
 });
 
 test("HeadSlot reveals its selected path while animation only reveals an exact selection", () => {
-  const animation = "@webstudio-is/sdk-components-animation:AnimateChildren";
+  const animation = "AnimationRoot";
   const animationProp = "data-ws-animation-can-play-on-canvas";
   const instances: Instances = new Map([
     ["page", instance("page", "Body", "head", "animation")],

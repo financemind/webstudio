@@ -68,7 +68,6 @@ describe("jsx paste plugin", () => {
     expect(isLikelyWebstudioJsx("<Box />")).toBe(true);
     expect(isLikelyWebstudioJsx('<ws.element ws:tag="section" />')).toBe(true);
     expect(isLikelyWebstudioJsx("<Switch />")).toBe(true);
-    expect(isLikelyWebstudioJsx("<VideoAnimation />")).toBe(true);
     expect(isLikelyWebstudioJsx("</Box>")).toBe(false);
     expect(isLikelyWebstudioJsx("<section>HTML</section>")).toBe(false);
     expect(isLikelyWebstudioJsx("## Markdown")).toBe(false);

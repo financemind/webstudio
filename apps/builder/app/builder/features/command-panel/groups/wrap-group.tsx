@@ -46,16 +46,7 @@ type WrapOption = {
 
 // Component names we want to allow as wrappers
 // These will be looked up in the registered metas to get the full namespaced name
-const wrapperComponentNames = [
-  "Element",
-  "Slot",
-  "Collection",
-  "AnimateChildren",
-  "AnimateText",
-  "StaggerAnimation",
-  "VideoAnimation",
-  "ResourceForm",
-];
+const wrapperComponentNames = ["Element", "Slot", "Collection", "ResourceForm"];
 
 const $wrapOptions = computed(
   [

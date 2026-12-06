@@ -15,4 +15,4 @@ for (const library of componentMetaLibraries) {
   }
 }
 
-export { animationComponentNamespace, radixComponentNamespace } from "./shared";
+export { radixComponentNamespace } from "./shared";

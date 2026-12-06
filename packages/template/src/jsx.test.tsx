@@ -63,7 +63,7 @@ const testComponentIds = new Map([
   [Button, "Button"],
   [Span, "Span"],
   [Text, "Text"],
-  [AnimateChildren, "@webstudio-is/sdk-components-animation:AnimateChildren"],
+  [AnimateChildren, "AnimateChildren"],
 ]);
 
 const renderTemplate = (
@@ -156,7 +156,7 @@ test("uses component metas to convert animation action props", () => {
     {
       componentMetas: new Map([
         [
-          "@webstudio-is/sdk-components-animation:AnimateChildren",
+          "AnimateChildren",
           {
             props: {
               action: animationActionPropMeta,
@@ -187,7 +187,7 @@ test("reports invalid animation action props from component metas", () => {
       {
         componentMetas: new Map([
           [
-            "@webstudio-is/sdk-components-animation:AnimateChildren",
+            "AnimateChildren",
             {
               props: {
                 action: animationActionPropMeta,
@@ -198,7 +198,7 @@ test("reports invalid animation action props from component metas", () => {
       }
     )
   ).toThrow(
-    'Invalid JSX prop "action". Expected animationAction for @webstudio-is/sdk-components-animation:AnimateChildren.action.'
+    'Invalid JSX prop "action". Expected animationAction for AnimateChildren.action.'
   );
 });
 
