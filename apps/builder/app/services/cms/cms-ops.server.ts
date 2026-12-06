@@ -83,7 +83,14 @@ export const deleteCollection = (
     method: "DELETE",
   });
 
-export const listItems = (
+// A draft=true read returns the latest version's _status, so whether an item
+// is live comes from a second, non-draft read selecting only _status.
+const statusOf = (doc: Doc | undefined) =>
+  doc?._status === "published" || doc?._status === "draft"
+    ? doc._status
+    : undefined;
+
+export const listItems = async (
   c: CmsClient,
   p: string,
   q: {
@@ -93,8 +100,8 @@ export const listItems = (
     limit?: number;
     search?: string;
   }
-): Promise<CmsResult<List>> =>
-  c.request(p, "/api/cmsItems", {
+): Promise<CmsResult<List>> => {
+  const result = await c.request<List>(p, "/api/cmsItems", {
     query: {
       "where[cmsCollection][equals]": q.collectionId,
       "where[name][like]": q.search?.trim().slice(0, 100) || undefined,
@@ -107,16 +114,59 @@ export const listItems = (
       sort: "-updatedAt",
     },
   });
+  const docs = result.ok ? result.data.docs : undefined;
+  if (result.ok === false || docs === undefined || docs.length === 0) {
+    return result;
+  }
+  const ids = docs.map((d) => String(d.id));
+  const live = await c.request<List>(p, "/api/cmsItems", {
+    query: {
+      "where[id][in]": ids.join(","),
+      "select[_status]": true,
+      depth: 0,
+      limit: ids.length,
+    },
+  });
+  const statuses = new Map<string, unknown>(
+    live.ok
+      ? (live.data.docs ?? []).map((d) => [String(d.id), statusOf(d)])
+      : []
+  );
+  return {
+    ...result,
+    data: {
+      ...result.data,
+      docs: docs.map((d) => ({
+        ...d,
+        publishedStatus: statuses.get(String(d.id)),
+      })),
+    },
+  };
+};
 
-export const getItem = (
+export const getItem = async (
   c: CmsClient,
   p: string,
   itemId: string,
   locale: Locale
-): Promise<CmsResult<Doc>> =>
-  c.request(p, `/api/cmsItems/${id(itemId)}`, {
+): Promise<CmsResult<Doc>> => {
+  const result = await c.request<Doc>(p, `/api/cmsItems/${id(itemId)}`, {
     query: { draft: true, locale, "fallback-locale": "none", depth: 0 },
   });
+  if (result.ok === false) {
+    return result;
+  }
+  const live = await c.request<Doc>(p, `/api/cmsItems/${id(itemId)}`, {
+    query: { "select[_status]": true, depth: 0 },
+  });
+  return {
+    ...result,
+    data: {
+      ...result.data,
+      publishedStatus: live.ok ? statusOf(live.data) : undefined,
+    },
+  };
+};
 
 const itemBody = (body: ItemWrite) =>
   pick(body, ["cmsCollection", "name", "slug", "localizedData", "sharedData"]);
@@ -167,11 +217,14 @@ export const deleteItem = (c: CmsClient, p: string, itemId: string) =>
 export const listVersions = (
   c: CmsClient,
   p: string,
-  itemId: string
+  itemId: string,
+  locale: Locale = "sv"
 ): Promise<CmsResult<List>> =>
   c.request(p, "/api/cmsItems/versions", {
     query: {
       "where[parent][equals]": itemId,
+      locale,
+      "fallback-locale": "none",
       sort: "-createdAt",
       depth: 0,
       limit: 50,

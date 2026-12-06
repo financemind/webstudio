@@ -24,6 +24,9 @@ type PayloadErrorBody = {
   }>;
 };
 
+const ITEM_PATH =
+  /^\/api\/(?:cms\/items|[^/?#]+)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:[/?#]|$)/i;
+
 const DOT_SEGMENT = /(^|\/)(\.|%2e)(\.|%2e)(\/|\?|#|$)/i;
 
 /** Build a URL under `<internalUrl>/api/` or return undefined if the path escapes it. */
@@ -137,6 +140,10 @@ export const createCmsClient = (
         };
       }
       return { ok: true, status: response.status, data: parsed as T };
+    }
+    // a 403 on a single record means the record isn't in this project: report not found
+    if (response.status === 403 && ITEM_PATH.test(path)) {
+      return { ok: false, status: 404, message: "Not found", errors: [] };
     }
     if (response.status === 401 || response.status === 403) {
       return {

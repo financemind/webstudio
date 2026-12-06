@@ -100,5 +100,12 @@ export const guardCms = async (
   ) {
     throw fail(403, "You don't have access to this");
   }
-  return { projectId, client: d.createClient(env), env };
+  return {
+    projectId,
+    client: d.createClient(env),
+    env,
+    /** Whether the user also has a higher permit than the route's minimum. */
+    can: (permit: ProjectPermit) =>
+      d.hasProjectPermit({ projectId, permit }, context as never),
+  };
 };

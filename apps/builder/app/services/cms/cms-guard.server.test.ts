@@ -45,6 +45,19 @@ describe("guardCms", () => {
     );
     expect(d.ensureApiCsrf).not.toHaveBeenCalled();
   });
+  test("can() checks a higher permit for the same project", async () => {
+    const d = deps();
+    const { can } = await guardCms(
+      new Request(url(), { headers: sameOrigin }),
+      "edit",
+      d
+    );
+    await can("build");
+    expect(d.hasProjectPermit).toHaveBeenLastCalledWith(
+      { projectId, permit: "build" },
+      expect.anything()
+    );
+  });
   test("checks CSRF on mutations", async () => {
     const d = deps();
     await guardCms(

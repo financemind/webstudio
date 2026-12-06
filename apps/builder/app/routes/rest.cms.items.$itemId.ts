@@ -29,13 +29,17 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 export const action = async ({ request, params }: ActionFunctionArgs) => {
   switch (request.method.toUpperCase()) {
     case "PATCH": {
-      const { projectId, client } = await guardCms(request, "edit");
+      const { projectId, client, can } = await guardCms(request, "edit");
       const itemId = requireId(params.itemId, "itemId");
       const mode = new URL(request.url).searchParams.get("mode");
       if (mode !== "draft" && mode !== "publish" && mode !== "unpublish") {
         return fail(400, "mode must be draft, publish or unpublish");
       }
       const body = await readJson<ItemWrite>(request);
+      // changing a slug changes the public URL: that needs build, like the server enforces
+      if (body.slug !== undefined && (await can("build")) === false) {
+        delete body.slug;
+      }
       return respond(
         await saveItem(
           client,

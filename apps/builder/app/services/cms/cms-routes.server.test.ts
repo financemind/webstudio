@@ -5,6 +5,7 @@ const OTHER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const U = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const request = vi.fn();
 const guardCms = vi.fn();
+const can = vi.fn(async (_permit: string) => true);
 vi.mock("~/services/cms/cms-guard.server", () => ({ guardCms }));
 
 const config = await import("~/routes/rest.cms.config");
@@ -31,6 +32,7 @@ beforeEach(() => {
     projectId: P,
     client: { request },
     env: { publicUrl: "https://cms" },
+    can,
   });
 });
 
@@ -151,6 +153,27 @@ describe("cms routes", () => {
         query: { locale: "en", depth: 0 },
       }),
     ]);
+  });
+
+  test("item PATCH drops a slug unless the user has build", async () => {
+    const patch = async () => {
+      request.mockClear();
+      await call(
+        item.action,
+        req(
+          `/items/${U}?mode=draft`,
+          "PATCH",
+          JSON.stringify({ name: "A", slug: "new" })
+        ),
+        { itemId: U }
+      );
+      return request.mock.calls.at(-1)![2].json;
+    };
+    can.mockResolvedValueOnce(false);
+    expect(await patch()).toEqual({ name: "A" });
+    expect(can).toHaveBeenLastCalledWith("build");
+    can.mockResolvedValueOnce(true);
+    expect(await patch()).toEqual({ name: "A", slug: "new" });
   });
 
   test("item GET is view, DELETE is edit, other methods 405", async () => {

@@ -179,4 +179,89 @@ describe("cms ops", () => {
       alt: "Alt",
     });
   });
+
+  test("getItem adds publishedStatus from a second non-draft read", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        data: { id: "i1", _status: "draft" },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        data: { id: "i1", _status: "published" },
+      });
+    const client = { request } as unknown as CmsClient;
+    const result = await ops.getItem(client, p, "i1", "sv");
+    expect(request.mock.calls[0]![2].query).toMatchObject({ draft: true });
+    expect(request.mock.calls[1]![2].query).toEqual({
+      "select[_status]": true,
+      depth: 0,
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      data: { _status: "draft", publishedStatus: "published" },
+    });
+  });
+
+  test("getItem skips the second read on failure and tolerates its failure", async () => {
+    const failed = { ok: false, status: 404, message: "x", errors: [] };
+    const request = vi.fn().mockResolvedValueOnce(failed);
+    expect(
+      await ops.getItem({ request } as unknown as CmsClient, p, "i1", "sv")
+    ).toBe(failed);
+    expect(request).toHaveBeenCalledTimes(1);
+    const r2 = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, data: { id: "i1" } })
+      .mockResolvedValueOnce(failed);
+    expect(
+      await ops.getItem({ request: r2 } as unknown as CmsClient, p, "i1", "sv")
+    ).toMatchObject({ ok: true, data: { publishedStatus: undefined } });
+  });
+
+  test("listItems merges publishedStatus for the page ids in one read", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        data: {
+          docs: [
+            { id: "a", _status: "draft" },
+            { id: "b", _status: "draft" },
+          ],
+          totalDocs: 2,
+          page: 1,
+          totalPages: 1,
+        },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        data: { docs: [{ id: "a", _status: "published" }] },
+      });
+    const result = await ops.listItems({ request } as unknown as CmsClient, p, {
+      collectionId: "c1",
+      locale: "sv",
+    });
+    expect(request.mock.calls[1]![2].query).toEqual({
+      "where[id][in]": "a,b",
+      "select[_status]": true,
+      depth: 0,
+      limit: 2,
+    });
+    expect((result as { data: { docs: unknown[] } }).data.docs).toEqual([
+      { id: "a", _status: "draft", publishedStatus: "published" },
+      { id: "b", _status: "draft", publishedStatus: undefined },
+    ]);
+  });
+
+  test("listVersions reads one locale", async () => {
+    const { client, request } = mockClient();
+    await ops.listVersions(client, p, "i1", "en");
+    expect(lastCall(request)[2].query).toMatchObject({ locale: "en" });
+  });
 });

@@ -237,6 +237,31 @@ describe("createCmsClient responses", () => {
       });
     }
   });
+  test("backend 403 on a single record is not found, on list and create it stays a key error", async () => {
+    const f = async () => Response.json({ errors: [] }, { status: 403 });
+    const id = crypto.randomUUID();
+    for (const path of [
+      `/api/cmsItems/${id}`,
+      `/api/cms/items/${id}/schedule`,
+    ]) {
+      expect(await clientWith(f).request(project, path)).toEqual({
+        ok: false,
+        status: 404,
+        message: "Not found",
+        errors: [],
+      });
+    }
+    for (const path of ["/api/cmsItems", "/api/cmsCollections", "/api/media"]) {
+      expect(await clientWith(f).request(project, path)).toMatchObject({
+        status: 502,
+        message: "CMS rejected the service key",
+      });
+    }
+    const f401 = async () => Response.json({}, { status: 401 });
+    expect(
+      await clientWith(f401).request(project, `/api/cmsItems/${id}`)
+    ).toMatchObject({ status: 502 });
+  });
   test("5xx hides the backend message, 4xx passes it", async () => {
     const body = { errors: [{ message: "stack trace here" }] };
     const f5 = async () => Response.json(body, { status: 500 });
