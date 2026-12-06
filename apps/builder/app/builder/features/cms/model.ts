@@ -1,0 +1,150 @@
+import type { AuthPermit } from "@webstudio-is/trpc-interface/index.server";
+import {
+  type CmsItem,
+  type FieldDefinition,
+  type FieldErrors,
+  type FieldType,
+  KEY_PATTERN,
+  RESERVED_KEYS,
+} from "./types";
+
+export const canEditItems = (permit: AuthPermit) => permit !== "view";
+export const canEditStructure = (permit: AuthPermit) =>
+  permit === "build" || permit === "admin" || permit === "own";
+export const canHardDelete = (permit: AuthPermit) =>
+  permit === "admin" || permit === "own";
+
+export const slugify = (input: string): string =>
+  input
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+/, "")
+    .slice(0, 48)
+    .replace(/-+$/, "");
+
+export const newField = (
+  type: FieldType,
+  label: string,
+  existing: FieldDefinition[],
+  makeId: () => string = () => crypto.randomUUID()
+): FieldDefinition => {
+  let base = slugify(label) || "field";
+  if (!/^[a-z]/.test(base)) {
+    base = `field-${base}`.slice(0, 48);
+  }
+  const taken = new Set(existing.map((f) => f.key));
+  let key = base;
+  for (
+    let n = 2;
+    taken.has(key) || RESERVED_KEYS.has(key) || !KEY_PATTERN.test(key);
+    n++
+  ) {
+    key = `${base.slice(0, 44).replace(/-+$/, "")}-${n}`;
+  }
+  const field: FieldDefinition = {
+    id: makeId(),
+    key,
+    label: label.trim() || "Field",
+    type,
+  };
+  if (type === "option") {
+    field.options = ["Option 1"];
+  }
+  return field;
+};
+
+export type ItemForm = {
+  name: string;
+  slug: string;
+  values: Record<string, unknown>;
+};
+
+const bagOf = (item: CmsItem | undefined, field: FieldDefinition) =>
+  (field.localized ? item?.localizedData : item?.sharedData) ?? {};
+
+export const visibleFields = (fields: FieldDefinition[]) =>
+  fields.filter((f) => !f.archived);
+
+export const formFromItem = (
+  item: CmsItem,
+  fields: FieldDefinition[]
+): ItemForm => {
+  const values: Record<string, unknown> = {};
+  for (const field of visibleFields(fields)) {
+    const value = bagOf(item, field)[field.id];
+    if (value !== undefined) {
+      values[field.id] = value;
+    }
+  }
+  return { name: item.name ?? "", slug: item.slug ?? "", values };
+};
+
+const isEmpty = (v: unknown) =>
+  v === undefined ||
+  v === null ||
+  v === "" ||
+  (Array.isArray(v) && v.length === 0);
+
+export const itemWriteFromForm = (
+  form: ItemForm,
+  fields: FieldDefinition[],
+  base: CmsItem | undefined
+) => {
+  const localizedData: Record<string, unknown> = {};
+  const sharedData: Record<string, unknown> = {};
+  for (const field of fields) {
+    const target = field.localized ? localizedData : sharedData;
+    if (field.archived) {
+      const kept = bagOf(base, field)[field.id];
+      if (kept !== undefined) {
+        target[field.id] = kept;
+      }
+      continue;
+    }
+    const value = form.values[field.id];
+    if (!isEmpty(value)) {
+      target[field.id] = value;
+    }
+  }
+  const write: {
+    name: string;
+    slug?: string;
+    localizedData: Record<string, unknown>;
+    sharedData: Record<string, unknown>;
+  } = { name: form.name, localizedData, sharedData };
+  if (base?.slug !== form.slug && form.slug.trim() !== "") {
+    write.slug = form.slug.trim();
+  }
+  return write;
+};
+
+export const errorsByField = (
+  errors: { path: string; message: string }[],
+  fields: FieldDefinition[]
+): FieldErrors => {
+  const byKey = new Map(fields.map((f) => [f.key, f.id]));
+  const ids = new Set(fields.map((f) => f.id));
+  const out: FieldErrors = {};
+  for (const { path, message } of errors) {
+    const fieldPath = path.startsWith("fields.")
+      ? path.slice("fields.".length)
+      : undefined;
+    const target =
+      path === "name" || path === "slug"
+        ? path
+        : fieldPath !== undefined && ids.has(fieldPath)
+          ? fieldPath
+          : (byKey.get(path) ?? "_form");
+    out[target] = out[target] ? `${out[target]}; ${message}` : message;
+  }
+  return out;
+};
+
+export const fieldLocked = (_field: FieldDefinition, hasItems: boolean) => ({
+  type: hasItems,
+  localized: hasItems,
+  ref: hasItems,
+  remove: hasItems,
+});

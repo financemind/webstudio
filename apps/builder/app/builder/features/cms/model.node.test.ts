@@ -1,0 +1,157 @@
+import { describe, expect, test } from "vitest";
+import type { FieldDefinition } from "./types";
+import {
+  canEditItems,
+  canEditStructure,
+  canHardDelete,
+  errorsByField,
+  fieldLocked,
+  formFromItem,
+  itemWriteFromForm,
+  newField,
+  slugify,
+  visibleFields,
+} from "./model";
+
+const fields: FieldDefinition[] = [
+  {
+    id: "t",
+    key: "title",
+    label: "Title",
+    type: "plainText",
+    localized: true,
+    required: true,
+  },
+  {
+    id: "c",
+    key: "category",
+    label: "Category",
+    type: "option",
+    options: ["Press", "Report"],
+  },
+  { id: "x", key: "old", label: "Old", type: "plainText", archived: true },
+];
+
+describe("permits", () => {
+  test("map to structure, items and hard delete", () => {
+    expect(
+      ["view", "edit", "build", "admin", "own"].map((p) =>
+        canEditItems(p as never)
+      )
+    ).toEqual([false, true, true, true, true]);
+    expect(
+      ["view", "edit", "build", "admin", "own"].map((p) =>
+        canEditStructure(p as never)
+      )
+    ).toEqual([false, false, true, true, true]);
+    expect(
+      ["build", "admin", "own"].map((p) => canHardDelete(p as never))
+    ).toEqual([false, true, true]);
+  });
+});
+
+describe("newField", () => {
+  test("derives a unique key from the label and a fresh id", () => {
+    const f = newField("plainText", "Title", fields, () => "id-1");
+    expect(f).toEqual({
+      id: "id-1",
+      key: "title-2",
+      label: "Title",
+      type: "plainText",
+    });
+    expect(newField("richText", "Brödtext", fields, () => "id-2").key).toBe(
+      "brodtext"
+    );
+    expect(newField("number", "Slug", fields, () => "id-3").key).toBe("slug-2");
+    expect(newField("number", "123", fields, () => "id-4").key).toBe(
+      "field-123"
+    );
+  });
+  test("option fields start with one option", () => {
+    expect(newField("option", "Kind", [], () => "i").options).toEqual([
+      "Option 1",
+    ]);
+  });
+});
+
+describe("forms", () => {
+  const item = {
+    id: "i",
+    name: "Hej",
+    slug: "hej",
+    localizedData: { t: "Hej" },
+    sharedData: { c: "Press", x: "kept" },
+  };
+  test("formFromItem reads values per field from the right bag", () => {
+    expect(formFromItem(item, fields)).toEqual({
+      name: "Hej",
+      slug: "hej",
+      values: { t: "Hej", c: "Press" },
+    });
+  });
+  test("itemWriteFromForm splits bags and keeps archived values from the base", () => {
+    const write = itemWriteFromForm(
+      { name: "Hej2", slug: "hej", values: { t: "Hej2", c: "Report" } },
+      fields,
+      item
+    );
+    expect(write).toEqual({
+      name: "Hej2",
+      localizedData: { t: "Hej2" },
+      sharedData: { c: "Report", x: "kept" },
+    });
+  });
+  test("itemWriteFromForm sends slug only when it changed, and drops empty optional values", () => {
+    const write = itemWriteFromForm(
+      { name: "A", slug: "new-slug", values: { t: "A", c: "" } },
+      fields,
+      item
+    );
+    expect(write.slug).toBe("new-slug");
+    expect(write.sharedData).toEqual({ x: "kept" });
+  });
+});
+
+describe("errorsByField", () => {
+  test("maps keys and fields.<id> to field ids, keeps name/slug, collects the rest under _form", () => {
+    expect(
+      errorsByField(
+        [
+          { path: "title", message: "Required" },
+          { path: "fields.c", message: "Duplicate option" },
+          { path: "slug", message: "Taken" },
+          { path: "_status", message: "Save as draft or publish explicitly" },
+        ],
+        fields
+      )
+    ).toEqual({
+      t: "Required",
+      c: "Duplicate option",
+      slug: "Taken",
+      _form: "Save as draft or publish explicitly",
+    });
+  });
+});
+
+describe("helpers", () => {
+  test("visibleFields hides archived", () => {
+    expect(visibleFields(fields).map((f) => f.id)).toEqual(["t", "c"]);
+  });
+  test("fieldLocked follows the server rules", () => {
+    expect(fieldLocked(fields[0]!, true)).toEqual({
+      type: true,
+      localized: true,
+      ref: true,
+      remove: true,
+    });
+    expect(fieldLocked(fields[0]!, false)).toEqual({
+      type: false,
+      localized: false,
+      ref: false,
+      remove: false,
+    });
+  });
+  test("slugify handles Swedish letters", () => {
+    expect(slugify("Årsstämma Ö")).toBe("arsstamma-o");
+  });
+});
