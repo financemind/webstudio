@@ -65,13 +65,18 @@ aws ec2 create-snapshot --region eu-north-1 --volume-id $(aws ec2 describe-insta
 ## Sync upstream (monthly)
 
 `git fetch upstream && git merge upstream/main`, then `ops/test.sh`, `pnpm dev` locally, push, deploy.
-Our changes to upstream code: `apps/builder/vite.config.ts` (`WEBSTUDIO_SELF_HOSTED`, `WEBSTUDIO_BUILD_DIR`). Read `apps/builder/backend/lib.sh` for changes: our `ops/` scripts call its functions.
+Our changes to upstream code: `apps/builder/vite.config.ts` (`WEBSTUDIO_SELF_HOSTED`, `WEBSTUDIO_BUILD_DIR`), and one internal operation registered in `packages/project-build/src/runtime/registry.ts` and `output-schemas.ts` (`system.createCmsTemplatePage`). Read `apps/builder/backend/lib.sh` for changes: our `ops/` scripts call its functions.
 
 ## CMS
 
 The builder has a CMS tab in the left sidebar. The panel calls `/rest/cms/*` on the project host. The builder server calls Payload at `CMS_INTERNAL_URL` with `CMS_API_KEY` plus the `x-velvic-project` header (the key never reaches the browser). Without `CMS_INTERNAL_URL` the routes answer 404 and the panel says "CMS is not configured". The builder refuses to start if `CMS_INTERNAL_URL` is set and `CMS_API_KEY` is empty. The backend runbook is in financemind/velvic-cms `ops/README.md`.
 
 Permits: view reads, edit works with items (create, save, publish, schedule, media), build edits collections and fields, admin hard-deletes a collection.
+
+Build and higher also get:
+
+- **Add list to page** and **Create template page** in a collection's items view. Both add a Resource that reads the public CMS API (`CMS_PUBLIC_URL/api/public/<projectId>/<collection>`), so the page shows published items only. Swedish paths are `/<collection>` and English ones `/en/<collection>`; each page has a fixed `?locale=` and page language. The template page is made by the one runtime operation the fork adds, the internal `system.createCmsTemplatePage` (`packages/project-build/src/runtime/cms-template.ts`), so it's one undo step. Re-read `runtime-ui.ts` and `cms-template.ts` on each upstream sync.
+- **Import from Webflow CSV** in collection settings. Items arrive as drafts matched by slug, references are matched by slug, and images are copied into the CMS only from the four Webflow CDN hosts (`apps/builder/app/services/cms/webflow.ts`), through `cms-image-fetch.server.ts`, which pins connections to public addresses. Import one language at a time, and import reference targets (e.g. authors) before the collections that point at them.
 
 ## Not set up on purpose
 
