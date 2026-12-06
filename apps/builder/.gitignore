@@ -3,6 +3,8 @@
 .output
 
 /build/
+/build.next/
+/build.prev/
 /public/build
 /api/index.js
 /api/index.js.map

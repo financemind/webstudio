@@ -16,11 +16,15 @@ pnpm install --frozen-lockfile
 "$here/backend-up.sh"
 "$here/build.sh"
 sudo systemctl restart webstudio-builder
-sleep 10
 ops_load_env
-code="$(curl -s -H 'Sec-Fetch-Mode: navigate' -o /dev/null -w '%{http_code}' "http://localhost:${PORT}/login")"
-if [ "$code" != 200 ]; then
-  echo "Builder answered $code on /login; see: journalctl -u webstudio-builder -n 100" >&2
-  exit 1
-fi
-echo "Deployed $(git rev-parse --short HEAD)"
+# Poll /login every 3 s for up to 90 s; succeed on the first 200.
+for _ in $(seq 1 30); do
+  code="$(curl -s -H 'Sec-Fetch-Mode: navigate' -o /dev/null -w '%{http_code}' "http://localhost:${PORT}/login" || true)"
+  if [ "$code" = 200 ]; then
+    echo "Deployed $(git rev-parse --short HEAD)"
+    exit 0
+  fi
+  sleep 3
+done
+echo "Builder did not answer 200 on /login within 90 s (last: ${code:-none}); see: journalctl -u webstudio-builder -n 100" >&2
+exit 1

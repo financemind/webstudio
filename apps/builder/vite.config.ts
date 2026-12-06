@@ -45,6 +45,7 @@ export default defineConfig(({ mode }) => {
         // for remix-serve; Vercel's preset splits it into per-route bundles.
         presets:
           process.env.WEBSTUDIO_SELF_HOSTED === "true" ? [] : [vercelPreset()],
+        buildDirectory: process.env.WEBSTUDIO_BUILD_DIR ?? "build",
         future: {
           v3_lazyRouteDiscovery: false,
           v3_relativeSplatPath: false,
