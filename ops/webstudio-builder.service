@@ -1,0 +1,20 @@
+[Unit]
+Description=Webstudio builder
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/webstudio
+# Upstream compose sets no restart policy, so bring the db and PostgREST
+# up (idempotent) before every start, including after a reboot.
+ExecStartPre=/home/ubuntu/webstudio/ops/backend-up.sh
+ExecStart=/home/ubuntu/webstudio/ops/start-builder.sh
+TimeoutStartSec=300
+Restart=on-failure
+RestartSec=5
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+
+[Install]
+WantedBy=multi-user.target
