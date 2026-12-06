@@ -147,6 +147,22 @@ export const cmsApi = {
       `/rest/cms/items/${e(id)}/schedule/${e(jobId)}`,
       send("DELETE")
     ),
+  importRows: (
+    collectionId: string,
+    body: {
+      locale: Locale;
+      rows: { name: string; slug: string; values: Record<string, string> }[];
+    }
+  ) =>
+    call<{
+      results: {
+        slug: string;
+        status: "created" | "updated" | "failed";
+        id?: string;
+        warnings: string[];
+        error?: string;
+      }[];
+    }>(`/rest/cms/collections/${e(collectionId)}/import`, send("POST", body)),
   uploadMedia: (file: File, alt: string) => {
     const body = new FormData();
     body.set("file", file);

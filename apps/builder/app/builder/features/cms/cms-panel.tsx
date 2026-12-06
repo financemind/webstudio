@@ -13,6 +13,7 @@ import { cmsApi, type ApiError } from "./api";
 import { CollectionSettings } from "./collection-settings";
 import { ItemEditor } from "./item-editor";
 import { AddListView, TemplatePageView } from "./bind-views";
+import { ImportView } from "./import-view";
 import { ItemsView } from "./items-view";
 import { canEditItems, canEditStructure } from "./model";
 import type { CmsCollection, Locale } from "./types";
@@ -23,6 +24,7 @@ type View =
   | { view: "item"; collectionId: string; itemId?: string }
   | { view: "addList"; collectionId: string }
   | { view: "templatePage"; collectionId: string }
+  | { view: "import"; collectionId: string }
   | { view: "settings"; collectionId?: string };
 
 type Load =
@@ -167,12 +169,30 @@ export const CmsPanel = (_props: { onClose: () => void }) => {
         onClose={() => setView({ view: "items", collectionId: current.id })}
       />
     );
+  } else if (view.view === "import" && current && canEditStructure(permit)) {
+    body = (
+      <ImportView
+        collection={current}
+        collections={collections}
+        onDone={async () => {
+          await refresh();
+          setRefreshKey((k) => k + 1);
+          setView({ view: "items", collectionId: current.id });
+        }}
+        onClose={() => setView({ view: "settings", collectionId: current.id })}
+      />
+    );
   } else if (view.view === "settings" && canEditStructure(permit)) {
     body = (
       <CollectionSettings
         collection={current}
         collections={collections}
         permit={permit}
+        onImport={
+          current
+            ? () => setView({ view: "import", collectionId: current.id })
+            : undefined
+        }
         onSaved={async (saved) => {
           await refresh();
           setView({ view: "items", collectionId: saved.id });

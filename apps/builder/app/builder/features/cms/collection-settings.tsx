@@ -37,6 +37,7 @@ type Props = {
   onSaved: (collection: CmsCollection) => void;
   onDeleted: () => void;
   onClose: () => void;
+  onImport?: () => void;
 };
 
 const keyProblem = (field: FieldDefinition, all: FieldDefinition[]) => {
@@ -58,6 +59,7 @@ export const CollectionSettings = ({
   onSaved,
   onDeleted,
   onClose,
+  onImport,
 }: Props) => {
   const [name, setName] = useState(collection?.name ?? "");
   const [fields, setFields] = useState<FieldDefinition[]>(
@@ -241,6 +243,11 @@ export const CollectionSettings = ({
           >
             Save
           </Button>
+          {collection !== undefined && onImport !== undefined && (
+            <Button type="button" color="neutral" onClick={onImport}>
+              Import from Webflow CSV
+            </Button>
+          )}
           {collection !== undefined && (
             <Flex gap="2">
               {collection.archived !== true && (
