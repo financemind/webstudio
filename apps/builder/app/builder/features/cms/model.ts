@@ -188,5 +188,20 @@ export const localInputToIso = (value: string): string | undefined => {
 };
 
 /** Link targets the rich text editor accepts. */
-export const isSafeLinkUrl = (url: string): boolean =>
-  /^(https?:\/\/|mailto:|tel:|\/(?!\/))/i.test(url.trim());
+export const isSafeLinkUrl = (url: string): boolean => {
+  const value = url.trim();
+  return (
+    /^(https?:\/\/|mailto:|tel:)/i.test(value) || /^\/(?![/\\])/.test(value)
+  );
+};
+
+/** The banner text for a failed request: the form-level error, or the message when no field matched. */
+export const bannerFrom = (
+  error: { message: string },
+  mapped: FieldErrors
+): string | undefined =>
+  mapped._form ??
+  (Object.keys(mapped).length === 0 ? error.message : undefined);
+
+/** Sentinel the Select uses for "nothing chosen", since Radix rejects an empty-string item value. */
+export const NONE_VALUE = "__none__";

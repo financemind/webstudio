@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuthPermit } from "@webstudio-is/trpc-interface/index.server";
 import {
   Button,
@@ -15,6 +15,7 @@ import { cmsApi, type ApiError } from "./api";
 import { FieldInput } from "./field-input";
 import { ItemHistory, ItemSchedule } from "./item-extras";
 import {
+  bannerFrom,
   canEditItems,
   canEditStructure,
   errorsByField,
@@ -59,17 +60,30 @@ export const ItemEditor = ({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [banner, setBanner] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // the item and locale the form currently holds; set only by a successful load
+  const [loadedFor, setLoadedFor] = useState<{
+    itemId: string;
+    locale: Locale;
+  }>();
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const ready =
+    itemId === undefined ||
+    (loadedFor?.itemId === itemId && loadedFor.locale === locale);
   const editable = canEditItems(permit);
+  const inputsDisabled =
+    editable === false || loading || ready === false || busy;
 
   const fail = useCallback(
     (error: ApiError) => {
       const mapped = errorsByField(error.errors, collection.fields);
       setErrors(mapped);
-      const general = mapped._form;
-      setBanner(
-        general ??
-          (Object.keys(mapped).length === 0 ? error.message : undefined)
-      );
+      setBanner(bannerFrom(error, mapped));
       if (error.status === 0 || error.status >= 500) {
         toast.error(error.message);
       }
@@ -81,6 +95,10 @@ export const ItemEditor = ({
     setErrors({});
     setBanner(undefined);
     setDirty(false);
+    // never leave the previous item's data in the form while loading
+    setItem(undefined);
+    setForm(emptyForm);
+    setLoadedFor(undefined);
     if (itemId === undefined) {
       setItem(undefined);
       setForm(emptyForm);
@@ -100,6 +118,7 @@ export const ItemEditor = ({
       }
       setItem(result.data);
       setForm(formFromItem(result.data, collection.fields));
+      setLoadedFor({ itemId, locale });
       setLoadKey((key) => key + 1);
     });
     return () => {
@@ -110,6 +129,9 @@ export const ItemEditor = ({
   const reload = () => setTick((value) => value + 1);
 
   const save = async (mode: "draft" | "publish" | "unpublish") => {
+    if (inputsDisabled) {
+      return;
+    }
     setBusy(true);
     setErrors({});
     setBanner(undefined);
@@ -119,6 +141,9 @@ export const ItemEditor = ({
         cmsCollection: collection.id,
         ...write,
       });
+      if (mounted.current === false) {
+        return;
+      }
       setBusy(false);
       if (result.ok === false) {
         fail(result.error);
@@ -129,6 +154,9 @@ export const ItemEditor = ({
       return;
     }
     const result = await cmsApi.saveItem(itemId, locale, mode, write);
+    if (mounted.current === false) {
+      return;
+    }
     if (result.ok === false) {
       setBusy(false);
       fail(result.error);
@@ -149,7 +177,12 @@ export const ItemEditor = ({
     if (itemId === undefined || window.confirm("Delete this item?") === false) {
       return;
     }
+    setBusy(true);
     const result = await cmsApi.deleteItem(itemId);
+    if (mounted.current === false) {
+      return;
+    }
+    setBusy(false);
     if (result.ok === false) {
       fail(result.error);
       return;
@@ -161,6 +194,14 @@ export const ItemEditor = ({
     setForm((current) => ({ ...current, ...patch }));
     setDirty(true);
   };
+  // functional update: several fields (an upload finishing late) never overwrite each other
+  const setValue = (id: string, value: unknown) => {
+    setForm((current) => ({
+      ...current,
+      values: { ...current.values, [id]: value },
+    }));
+    setDirty(true);
+  };
 
   const guardedClose = () => {
     if (dirty && window.confirm("Discard unsaved changes?") === false) {
@@ -169,10 +210,31 @@ export const ItemEditor = ({
     onClose();
   };
 
+  const action = (
+    label: string,
+    onClick: () => void,
+    color: "primary" | "neutral" | "destructive" = "primary"
+  ) => (
+    <Button
+      type="button"
+      color={color}
+      disabled={inputsDisabled}
+      state={busy ? "pending" : "auto"}
+      onClick={onClick}
+    >
+      {label}
+    </Button>
+  );
+
   return (
     <Flex direction="column" css={{ minHeight: 0, flexGrow: 1 }}>
       <Flex gap="2" align="center" css={{ padding: 8 }}>
-        <Button type="button" color="ghost" onClick={guardedClose}>
+        <Button
+          type="button"
+          color="ghost"
+          disabled={busy}
+          onClick={guardedClose}
+        >
           Back
         </Button>
         <Text variant="labels">
@@ -182,6 +244,7 @@ export const ItemEditor = ({
         <Select<Locale>
           options={["sv", "en"]}
           value={locale}
+          disabled={busy || loading}
           onChange={(next) => {
             if (
               next !== locale &&
@@ -197,86 +260,66 @@ export const ItemEditor = ({
         <Flex direction="column" gap="3" css={{ padding: 12 }}>
           {banner !== undefined && <Text color="destructive">{banner}</Text>}
           {loading && <Text color="subtle">Loading…</Text>}
-          <Flex direction="column" gap="1">
-            <Label>Name</Label>
-            <InputField
-              value={form.name}
-              disabled={editable === false}
-              onChange={(event) => change({ name: event.target.value })}
-            />
-            {errors.name && <Text color="destructive">{errors.name}</Text>}
-          </Flex>
-          <Flex direction="column" gap="1">
-            <Label>Slug</Label>
-            <InputField
-              value={form.slug}
-              disabled={canEditStructure(permit) === false}
-              onChange={(event) => change({ slug: event.target.value })}
-            />
-            {errors.slug && <Text color="destructive">{errors.slug}</Text>}
-          </Flex>
-          {visibleFields(collection.fields).map((field) => (
-            <FieldInput
-              key={`${field.id}-${loadKey}`}
-              field={field}
-              value={form.values[field.id]}
-              error={errors[field.id]}
-              collections={collections}
-              disabled={editable === false}
-              onChange={(value) =>
-                change({ values: { ...form.values, [field.id]: value } })
-              }
-            />
-          ))}
-          {editable && (
-            <Flex gap="2" wrap="wrap">
-              {itemId === undefined ? (
-                <Button
-                  type="button"
-                  state={busy ? "pending" : "auto"}
-                  onClick={() => save("draft")}
-                >
-                  Create draft
-                </Button>
-              ) : (
-                <>
-                  <Button
-                    type="button"
-                    color="neutral"
-                    state={busy ? "pending" : "auto"}
-                    onClick={() => save("draft")}
-                  >
-                    Save draft
-                  </Button>
-                  <Button
-                    type="button"
-                    state={busy ? "pending" : "auto"}
-                    onClick={() => save("publish")}
-                  >
-                    Publish
-                  </Button>
-                  {item?._status === "published" && (
-                    <Button
-                      type="button"
-                      color="neutral"
-                      state={busy ? "pending" : "auto"}
-                      onClick={() => save("unpublish")}
-                    >
-                      Unpublish
-                    </Button>
+          {ready && (
+            <>
+              <Flex direction="column" gap="1">
+                <Label>Name</Label>
+                <InputField
+                  value={form.name}
+                  disabled={inputsDisabled}
+                  onChange={(event) => change({ name: event.target.value })}
+                />
+                {errors.name && <Text color="destructive">{errors.name}</Text>}
+              </Flex>
+              <Flex direction="column" gap="1">
+                <Label>Slug</Label>
+                <InputField
+                  value={form.slug}
+                  disabled={
+                    inputsDisabled || canEditStructure(permit) === false
+                  }
+                  onChange={(event) => change({ slug: event.target.value })}
+                />
+                {errors.slug && <Text color="destructive">{errors.slug}</Text>}
+              </Flex>
+              {visibleFields(collection.fields).map((field) => (
+                <FieldInput
+                  key={`${field.id}-${loadKey}`}
+                  field={field}
+                  value={form.values[field.id]}
+                  error={errors[field.id]}
+                  collections={collections}
+                  disabled={inputsDisabled}
+                  onChange={(value) => setValue(field.id, value)}
+                />
+              ))}
+              {editable && (
+                <Flex gap="2" wrap="wrap">
+                  {itemId === undefined ? (
+                    action("Create draft", () => save("draft"))
+                  ) : (
+                    <>
+                      {action("Save draft", () => save("draft"), "neutral")}
+                      {action("Publish", () => save("publish"))}
+                      {item?._status === "published" &&
+                        action("Unpublish", () => save("unpublish"), "neutral")}
+                      {action("Delete", remove, "destructive")}
+                    </>
                   )}
-                  <Button type="button" color="destructive" onClick={remove}>
-                    Delete
-                  </Button>
-                </>
+                </Flex>
               )}
-            </Flex>
-          )}
-          {itemId !== undefined && editable && (
-            <ItemSchedule itemId={itemId} locale={locale} />
-          )}
-          {itemId !== undefined && (
-            <ItemHistory key={loadKey} itemId={itemId} onRestored={reload} />
+              {itemId !== undefined && editable && (
+                <ItemSchedule itemId={itemId} locale={locale} />
+              )}
+              {itemId !== undefined && (
+                <ItemHistory
+                  key={loadKey}
+                  itemId={itemId}
+                  canRestore={editable && busy === false}
+                  onRestored={reload}
+                />
+              )}
+            </>
           )}
         </Flex>
       </ScrollArea>

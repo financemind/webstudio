@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { AuthPermit } from "@webstudio-is/trpc-interface/index.server";
 import {
   Button,
@@ -16,6 +16,7 @@ import { FieldRow } from "./field-row";
 import {
   FIELD_TYPE_LABELS,
   canHardDelete,
+  bannerFrom,
   errorsByField,
   newField,
 } from "./model";
@@ -32,7 +33,6 @@ import {
 type Props = {
   collection: CmsCollection | undefined;
   collections: CmsCollection[];
-  hasItems: boolean;
   permit: AuthPermit;
   onSaved: (collection: CmsCollection) => void;
   onDeleted: () => void;
@@ -54,7 +54,6 @@ const keyProblem = (field: FieldDefinition, all: FieldDefinition[]) => {
 export const CollectionSettings = ({
   collection,
   collections,
-  hasItems,
   permit,
   onSaved,
   onDeleted,
@@ -67,6 +66,25 @@ export const CollectionSettings = ({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [banner, setBanner] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // undefined until known; a failed lookup counts as "has items" so structure stays locked
+  const [itemsKnown, setItemsKnown] = useState<boolean | undefined>(
+    collection === undefined ? false : undefined
+  );
+  const hasItems = itemsKnown !== false;
+  useEffect(() => {
+    if (collection === undefined) {
+      return;
+    }
+    let cancelled = false;
+    cmsApi.listItems(collection.id, "sv", 1, undefined, 1).then((result) => {
+      if (cancelled === false) {
+        setItemsKnown(result.ok === false || result.data.totalDocs > 0);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [collection]);
   const savedById = useMemo(
     () => new Map((collection?.fields ?? []).map((f) => [f.id, f])),
     [collection]
@@ -87,16 +105,16 @@ export const CollectionSettings = ({
   }) => {
     const mapped = errorsByField(error.errors, fields);
     setErrors(mapped);
-    setBanner(
-      mapped._form ??
-        (Object.keys(mapped).length === 0 ? error.message : undefined)
-    );
+    setBanner(bannerFrom(error, mapped));
     if (error.status === 0 || error.status >= 500) {
       toast.error(error.message);
     }
   };
 
   const save = async () => {
+    if (itemsKnown === undefined) {
+      return;
+    }
     if (name.trim() === "") {
       setErrors({ name: "Name is required" });
       return;
@@ -124,11 +142,14 @@ export const CollectionSettings = ({
   };
 
   const archive = async () => {
-    if (collection === undefined) {
+    if (
+      collection === undefined ||
+      window.confirm(`Archive collection "${collection.name}"?`) === false
+    ) {
       return;
     }
     const result = await cmsApi.updateCollection(collection.id, {
-      archived: collection.archived !== true,
+      archived: true,
     });
     if (result.ok === false) {
       failWith(result.error);
@@ -199,6 +220,7 @@ export const CollectionSettings = ({
             />
           ))}
           <Select
+            key={fields.length}
             options={FIELD_TYPES as readonly string[]}
             value={undefined}
             placeholder="Add field…"
@@ -213,6 +235,7 @@ export const CollectionSettings = ({
           />
           <Button
             type="button"
+            disabled={itemsKnown === undefined}
             state={busy ? "pending" : "auto"}
             onClick={save}
           >
@@ -220,11 +243,11 @@ export const CollectionSettings = ({
           </Button>
           {collection !== undefined && (
             <Flex gap="2">
-              <Button type="button" color="neutral" onClick={archive}>
-                {collection.archived === true
-                  ? "Unarchive collection"
-                  : "Archive collection"}
-              </Button>
+              {collection.archived !== true && (
+                <Button type="button" color="neutral" onClick={archive}>
+                  Archive collection
+                </Button>
+              )}
               {canHardDelete(permit) && (
                 <Button type="button" color="destructive" onClick={hardDelete}>
                   Delete collection

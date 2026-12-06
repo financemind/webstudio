@@ -21,7 +21,6 @@ type Props = {
   canEdit: boolean;
   canStructure: boolean;
   refreshKey: number;
-  onTotal: (collectionId: string, total: number) => void;
   onBack: () => void;
   onOpen: (itemId: string) => void;
   onNew: () => void;
@@ -35,7 +34,6 @@ export const ItemsView = ({
   canEdit,
   canStructure,
   refreshKey,
-  onTotal,
   onBack,
   onOpen,
   onNew,
@@ -72,14 +70,11 @@ export const ItemsView = ({
         }
         setError(undefined);
         setList(result.data);
-        if (debounced === "") {
-          onTotal(collection.id, result.data.totalDocs);
-        }
       });
     return () => {
       cancelled = true;
     };
-  }, [collection.id, locale, page, debounced, refreshKey, onTotal]);
+  }, [collection.id, locale, page, debounced, refreshKey]);
 
   return (
     <Flex direction="column" css={{ minHeight: 0, flexGrow: 1 }}>

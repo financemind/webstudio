@@ -1,10 +1,14 @@
 import { useEffect, useRef } from "react";
 import {
   $getRoot,
+  $createParagraphNode,
   $getSelection,
+  $isDecoratorNode,
+  $isElementNode,
   $isRangeSelection,
   FORMAT_TEXT_COMMAND,
   type EditorState,
+  type LexicalNode,
   type LexicalEditor,
 } from "lexical";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
@@ -40,6 +44,13 @@ const Toolbar = ({ disabled }: { disabled?: boolean }) => {
         $setBlocksType(selection, () => $createHeadingNode(tag));
       }
     });
+  const paragraph = () =>
+    editor.update(() => {
+      const selection = $getSelection();
+      if ($isRangeSelection(selection)) {
+        $setBlocksType(selection, () => $createParagraphNode());
+      }
+    });
   const link = () => {
     const url = window.prompt("Link URL (https://, mailto:, tel: or /path)");
     if (url === null) {
@@ -57,6 +68,7 @@ const Toolbar = ({ disabled }: { disabled?: boolean }) => {
     ["B", () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "bold")],
     ["I", () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "italic")],
     ["Link", link],
+    ["P", paragraph],
     ["H2", () => heading("h2")],
     ["H3", () => heading("h3")],
     [
@@ -96,12 +108,39 @@ const InitialHtml = ({ html }: { html: string }) => {
       return;
     }
     loaded.current = true;
-    editor.update(() => {
-      const root = $getRoot();
-      root.clear();
-      const dom = new DOMParser().parseFromString(html, "text/html");
-      root.append(...$generateNodesFromDOM(editor, dom));
-    });
+    editor.update(
+      () => {
+        const root = $getRoot();
+        root.clear();
+        const dom = new DOMParser().parseFromString(html, "text/html");
+        // the root only holds blocks: wrap runs of inline nodes in paragraphs
+        let run: LexicalNode[] = [];
+        const flush = () => {
+          if (run.length > 0) {
+            root.append($createParagraphNode().append(...run));
+            run = [];
+          }
+        };
+        for (const node of $generateNodesFromDOM(editor, dom)) {
+          if (
+            $isDecoratorNode(node) ||
+            ($isElementNode(node) && node.isInline() === false)
+          ) {
+            flush();
+            root.append(node);
+          } else {
+            run.push(node);
+          }
+        }
+        flush();
+        if (root.getChildrenSize() === 0) {
+          root.append($createParagraphNode());
+        }
+      },
+      // history-merge: not an undo step and not reported to OnChangePlugin, so
+      // opening an item neither marks the form dirty nor lets undo empty it
+      { tag: "history-merge" }
+    );
   }, [editor, html]);
   return null;
 };
@@ -128,7 +167,7 @@ export const RichTextEditor = ({
         nodes,
         editable: disabled !== true,
         onError: (error) => {
-          throw error;
+          console.error(error);
         },
       }}
     >

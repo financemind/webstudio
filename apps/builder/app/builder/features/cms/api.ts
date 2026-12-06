@@ -102,10 +102,11 @@ export const cmsApi = {
     collectionId: string,
     locale: Locale,
     page = 1,
-    search?: string
+    search?: string,
+    limit?: number
   ) =>
     call<List<CmsItem>>(
-      `/rest/cms/items?${q({ collectionId, locale, page, search })}`
+      `/rest/cms/items?${q({ collectionId, locale, page, search, limit })}`
     ),
   getItem: (id: string, locale: Locale) =>
     call<CmsItem>(`/rest/cms/items/${e(id)}?${q({ locale })}`),

@@ -59,7 +59,8 @@ export const FieldRow = ({
   const isReference =
     field.type === "reference" || field.type === "multiReference";
   const options = field.options ?? [];
-  const savedOptions = new Set(saved?.options ?? []);
+  // saved options are locked by position once items exist
+  const lockedCount = hasItems ? (saved?.options ?? []).length : 0;
   const target = otherCollections.find((c) => c.id === field.refCollectionId);
 
   const changeType = (type: FieldType) =>
@@ -134,6 +135,7 @@ export const FieldRow = ({
             <Flex key={index} gap="2">
               <InputField
                 value={option}
+                disabled={index < lockedCount}
                 onChange={(event) =>
                   onChange({
                     options: options.map((o, i) =>
@@ -145,7 +147,7 @@ export const FieldRow = ({
               <Button
                 type="button"
                 color="ghost"
-                disabled={hasItems && savedOptions.has(option)}
+                disabled={index < lockedCount}
                 onClick={() =>
                   onChange({ options: options.filter((_, i) => i !== index) })
                 }

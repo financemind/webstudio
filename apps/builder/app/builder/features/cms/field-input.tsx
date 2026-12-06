@@ -12,7 +12,7 @@ import {
 } from "@webstudio-is/design-system";
 import { cmsApi } from "./api";
 import { RichTextEditor } from "./rich-text-editor";
-import { isoToLocalInput, localInputToIso } from "./model";
+import { NONE_VALUE, isoToLocalInput, localInputToIso } from "./model";
 import type { CmsCollection, FieldDefinition } from "./types";
 
 type Props = {
@@ -25,17 +25,23 @@ type Props = {
 };
 
 type RefOption = { id: string; name: string };
+type Choice = { value: string | undefined; label: string };
+const NONE: Choice = { value: undefined, label: "—" };
+const choiceValue = (c: Choice) => c.value ?? NONE_VALUE;
 
 const asString = (v: unknown) => (typeof v === "string" ? v : "");
 
-const useRefOptions = (collectionId: string | undefined) => {
+const useRefOptions = (
+  collectionId: string | undefined,
+  selected: string[]
+): RefOption[] => {
   const [options, setOptions] = useState<RefOption[]>([]);
   useEffect(() => {
     if (collectionId === undefined) {
       return;
     }
     let cancelled = false;
-    cmsApi.listItems(collectionId, "sv", 1).then((result) => {
+    cmsApi.listItems(collectionId, "sv", 1, undefined, 100).then((result) => {
       if (cancelled || result.ok === false) {
         return;
       }
@@ -50,7 +56,11 @@ const useRefOptions = (collectionId: string | undefined) => {
       cancelled = true;
     };
   }, [collectionId]);
-  return options;
+  // a selected id beyond the first 100 items stays visible, labelled with its id
+  const missing = selected
+    .filter((id) => options.some((o) => o.id === id) === false)
+    .map((id) => ({ id, name: id }));
+  return [...options, ...missing];
 };
 
 const ImageInput = ({
@@ -116,22 +126,30 @@ const ReferenceInput = ({
 }: Pick<Props, "field" | "value" | "onChange" | "disabled"> & {
   multi: boolean;
 }) => {
-  const options = useRefOptions(field.refCollectionId);
+  const selectedIds = multi
+    ? Array.isArray(value)
+      ? (value as string[])
+      : []
+    : asString(value) === ""
+      ? []
+      : [asString(value)];
+  const options = useRefOptions(field.refCollectionId, selectedIds);
   if (multi === false) {
-    const none: RefOption = { id: "", name: "—" };
-    const selected = asString(value);
+    const choices: Choice[] = [
+      NONE,
+      ...options.map((o) => ({ value: o.id, label: o.name })),
+    ];
     return (
-      <Select<RefOption>
-        options={[none, ...options]}
-        value={options.find((o) => o.id === selected) ?? none}
-        getValue={(o) => o.id}
-        getLabel={(o) => o.name}
+      <Select<Choice>
+        options={choices}
+        value={choices.find((c) => c.value === selectedIds[0]) ?? NONE}
+        getValue={choiceValue}
+        getLabel={(c) => c.label}
         disabled={disabled}
-        onChange={(o) => onChange(o.id === "" ? undefined : o.id)}
+        onChange={(c) => onChange(c.value)}
       />
     );
   }
-  const selected = Array.isArray(value) ? (value as string[]) : [];
   return (
     <Flex direction="column" gap="1">
       {options.map((option) => (
@@ -139,12 +157,12 @@ const ReferenceInput = ({
           <Checkbox
             id={`${field.id}-${option.id}`}
             disabled={disabled}
-            checked={selected.includes(option.id)}
+            checked={selectedIds.includes(option.id)}
             onCheckedChange={(checked) =>
               onChange(
                 checked === true
-                  ? [...selected, option.id]
-                  : selected.filter((id) => id !== option.id)
+                  ? [...selectedIds, option.id]
+                  : selectedIds.filter((id) => id !== option.id)
               )
             }
           />
@@ -152,6 +170,41 @@ const ReferenceInput = ({
         </Flex>
       ))}
       {options.length === 0 && <Text color="subtle">No items to pick.</Text>}
+    </Flex>
+  );
+};
+
+type LinkValue = { url?: string; label?: string };
+
+// Keeps a local draft so a label typed before the url isn't lost.
+const LinkInput = ({
+  value,
+  onChange,
+  disabled,
+}: Pick<Props, "value" | "onChange" | "disabled">) => {
+  const stored = (value ?? {}) as LinkValue;
+  const [draft, setDraft] = useState<LinkValue>(stored);
+  const update = (patch: LinkValue) => {
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    onChange(
+      next.url ? { url: next.url, label: next.label || undefined } : undefined
+    );
+  };
+  return (
+    <Flex direction="column" gap="2">
+      <InputField
+        placeholder="URL"
+        value={draft.url ?? ""}
+        disabled={disabled}
+        onChange={(event) => update({ url: event.target.value })}
+      />
+      <InputField
+        placeholder="Label"
+        value={draft.label ?? ""}
+        disabled={disabled}
+        onChange={(event) => update({ label: event.target.value })}
+      />
     </Flex>
   );
 };
@@ -204,43 +257,26 @@ const control = ({ field, value, onChange, disabled }: Props): ReactNode => {
           onCheckedChange={onChange}
         />
       );
-    case "option":
+    case "option": {
+      const choices: Choice[] = [
+        NONE,
+        ...(field.options ?? []).map((o) => ({ value: o, label: o })),
+      ];
       return (
-        <Select
-          options={["", ...(field.options ?? [])]}
-          value={asString(value)}
-          getLabel={(o) => (o === "" ? "—" : o)}
+        <Select<Choice>
+          options={choices}
+          value={choices.find((c) => c.value === asString(value)) ?? NONE}
+          getValue={choiceValue}
+          getLabel={(c) => c.label}
           disabled={disabled}
-          onChange={(o) => onChange(o === "" ? undefined : o)}
+          onChange={(c) => onChange(c.value)}
         />
       );
-    case "link": {
-      const link = (value ?? {}) as { url?: string; label?: string };
-      const update = (patch: { url?: string; label?: string }) => {
-        const next = { ...link, ...patch };
-        onChange(
-          next.url
-            ? { url: next.url, label: next.label || undefined }
-            : undefined
-        );
-      };
-      return (
-        <Flex direction="column" gap="2">
-          <InputField
-            placeholder="URL"
-            value={link.url ?? ""}
-            disabled={disabled}
-            onChange={(event) => update({ url: event.target.value })}
-          />
-          <InputField
-            placeholder="Label"
-            value={link.label ?? ""}
-            disabled={disabled}
-            onChange={(event) => update({ label: event.target.value })}
-          />
-        </Flex>
-      );
     }
+    case "link":
+      return (
+        <LinkInput value={value} onChange={onChange} disabled={disabled} />
+      );
     case "image":
       return (
         <ImageInput value={value} onChange={onChange} disabled={disabled} />

@@ -9,6 +9,7 @@ import {
   formFromItem,
   itemWriteFromForm,
   newField,
+  bannerFrom,
   isoToLocalInput,
   isSafeLinkUrl,
   localInputToIso,
@@ -182,5 +183,14 @@ describe("helpers", () => {
     ]) {
       expect(isSafeLinkUrl(bad)).toBe(false);
     }
+  });
+  test("isSafeLinkUrl rejects backslash and protocol-relative forms", () => {
+    expect(isSafeLinkUrl("/\\evil.com")).toBe(false);
+    expect(isSafeLinkUrl("/ok/path")).toBe(true);
+  });
+  test("bannerFrom prefers the form error and falls back to the message", () => {
+    expect(bannerFrom({ message: "m" }, { _form: "f" })).toBe("f");
+    expect(bannerFrom({ message: "m" }, {})).toBe("m");
+    expect(bannerFrom({ message: "m" }, { name: "x" })).toBeUndefined();
   });
 });

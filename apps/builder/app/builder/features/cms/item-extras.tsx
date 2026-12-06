@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Button,
   Flex,
@@ -28,14 +28,19 @@ export const ItemSchedule = ({
   const [at, setAt] = useState("");
   const [error, setError] = useState<string>();
 
+  const cancelledRef = useRef(false);
   const load = useCallback(async () => {
     const result = await cmsApi.getSchedule(itemId);
-    if (result.ok) {
+    if (cancelledRef.current === false && result.ok) {
       setJobs(result.data.docs);
     }
   }, [itemId]);
   useEffect(() => {
+    cancelledRef.current = false;
     load();
+    return () => {
+      cancelledRef.current = true;
+    };
   }, [load]);
 
   const add = async () => {
@@ -101,18 +106,24 @@ export const ItemSchedule = ({
 
 export const ItemHistory = ({
   itemId,
+  canRestore,
   onRestored,
 }: {
   itemId: string;
+  canRestore: boolean;
   onRestored: () => void;
 }) => {
   const [versions, setVersions] = useState<ItemVersion[]>();
   useEffect(() => {
+    let cancelled = false;
     cmsApi.listVersions(itemId).then((result) => {
-      if (result.ok) {
+      if (cancelled === false && result.ok) {
         setVersions(result.data.docs);
       }
     });
+    return () => {
+      cancelled = true;
+    };
   }, [itemId]);
 
   const restore = async (versionId: string) => {
@@ -139,9 +150,15 @@ export const ItemHistory = ({
             {formatDate(entry.createdAt)} · {entry.version._status ?? "draft"} ·{" "}
             {entry.version.name || "Untitled"}
           </Text>
-          <Button type="button" color="ghost" onClick={() => restore(entry.id)}>
-            Restore as draft
-          </Button>
+          {canRestore && (
+            <Button
+              type="button"
+              color="ghost"
+              onClick={() => restore(entry.id)}
+            >
+              Restore as draft
+            </Button>
+          )}
         </Flex>
       ))}
     </Flex>

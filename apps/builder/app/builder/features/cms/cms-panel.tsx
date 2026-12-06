@@ -32,16 +32,7 @@ export const CmsPanel = (_props: { onClose: () => void }) => {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [view, setView] = useState<View>({ view: "collections" });
   const [locale, setLocale] = useState<Locale>("sv");
-  const [totals, setTotals] = useState<Record<string, number>>({});
   const [refreshKey, setRefreshKey] = useState(0);
-
-  const setTotal = useCallback(
-    (collectionId: string, total: number) =>
-      setTotals((t) =>
-        t[collectionId] === total ? t : { ...t, [collectionId]: total }
-      ),
-    []
-  );
 
   const refresh = useCallback(async () => {
     const config = await cmsApi.config();
@@ -111,7 +102,6 @@ export const CmsPanel = (_props: { onClose: () => void }) => {
         canEdit={canEditItems(permit)}
         canStructure={canEditStructure(permit)}
         refreshKey={refreshKey}
-        onTotal={setTotal}
         onBack={toCollections}
         onOpen={(itemId) =>
           setView({ view: "item", collectionId: current.id, itemId })
@@ -148,7 +138,6 @@ export const CmsPanel = (_props: { onClose: () => void }) => {
       <CollectionSettings
         collection={current}
         collections={collections}
-        hasItems={current !== undefined && (totals[current.id] ?? 0) > 0}
         permit={permit}
         onSaved={async (saved) => {
           await refresh();
