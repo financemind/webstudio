@@ -70,3 +70,7 @@ Our changes to upstream code: `apps/builder/vite.config.ts` (`WEBSTUDIO_SELF_HOS
 ## Not set up on purpose
 
 Publishing, CI, S3, email, offsite backups (only the local dumps above and EBS snapshots), client access. Client access would need OAuth with an allowlist and publishing this fork's source (AGPL §13).
+
+## Commit quirk
+
+Commits that only touch `docs/` or `fixtures/*/.webstudio/data.json` fail the pre-commit hook: oxfmt ignores those paths, so nano-staged finds no target file. Run `oxfmt` by hand if needed, then commit with `SKIP_SIMPLE_GIT_HOOKS=1`.
