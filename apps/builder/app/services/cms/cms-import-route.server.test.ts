@@ -1,0 +1,95 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+
+const P = "11111111-2222-4333-8444-555555555555";
+const COL = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const request = vi.fn();
+const guardCms = vi.fn();
+vi.mock("~/services/cms/cms-guard.server", () => ({ guardCms }));
+
+const { action } =
+  await import("~/routes/rest.cms.collections.$collectionId.import");
+
+const collection = {
+  id: COL,
+  fields: [{ id: "count", key: "count", type: "number" }],
+};
+
+beforeEach(() => {
+  request.mockReset();
+  request.mockImplementation(
+    async (_p: string, path: string, init: { method?: string } = {}) => {
+      if (path === `/api/cmsCollections/${COL}`) {
+        return { ok: true, status: 200, data: collection };
+      }
+      if (path === "/api/cmsItems" && init.method === undefined) {
+        return { ok: true, status: 200, data: { docs: [] } };
+      }
+      if (path === "/api/cmsItems" && init.method === "POST") {
+        return { ok: true, status: 201, data: { doc: { id: "item-new" } } };
+      }
+      return { ok: false, status: 500, message: "unexpected", errors: [] };
+    }
+  );
+  guardCms.mockReset();
+  guardCms.mockResolvedValue({
+    projectId: P,
+    client: { request },
+    env: {},
+    can: async () => true,
+  });
+});
+
+const call = async (body: unknown, method = "POST") => {
+  const req = new Request(`https://x/rest/cms/collections/${COL}/import`, {
+    method,
+    body: method === "POST" ? JSON.stringify(body) : undefined,
+  });
+  try {
+    return (await action({
+      request: req,
+      params: { collectionId: COL },
+      context: {},
+    } as never)) as Response;
+  } catch (thrown) {
+    if (thrown instanceof Response) return thrown;
+    throw thrown;
+  }
+};
+
+describe("import route", () => {
+  test("needs build", async () => {
+    await call({ locale: "sv", rows: [{ name: "A", slug: "a", values: {} }] });
+    expect(guardCms.mock.calls[0]![1]).toBe("build");
+  });
+
+  test("405 for GET, 400 for a bad body", async () => {
+    expect((await call(undefined, "GET")).status).toBe(405);
+    expect((await call({ locale: "sv", rows: [] })).status).toBe(400);
+  });
+
+  test("returns per-row results", async () => {
+    const res = await call({
+      locale: "sv",
+      rows: [{ name: "Ny", slug: "ny", values: { count: "2" } }],
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      results: [
+        { slug: "ny", status: "created", id: "item-new", warnings: [] },
+      ],
+    });
+  });
+
+  test("a failed lookup is a 502 with the message", async () => {
+    request.mockImplementation(async (_p: string, path: string) =>
+      path === `/api/cmsCollections/${COL}`
+        ? { ok: true, status: 200, data: collection }
+        : { ok: false, status: 503, message: "CMS is unavailable", errors: [] }
+    );
+    const res = await call({
+      locale: "sv",
+      rows: [{ name: "A", slug: "a", values: {} }],
+    });
+    expect(res.status).toBe(502);
+  });
+});
