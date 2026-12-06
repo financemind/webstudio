@@ -19,6 +19,10 @@ if [ -n "$unsafe" ]; then
   echo "Set them in apps/builder/.env.development (see ops/new-env.sh)." >&2
   exit 1
 fi
+if [ -n "${CMS_INTERNAL_URL:-}" ] && [ -z "${CMS_API_KEY:-}" ]; then
+  echo "CMS_INTERNAL_URL is set but CMS_API_KEY is missing" >&2
+  exit 1
+fi
 export NODE_ENV=production
 cd "$OPS_ROOT/apps/builder"
 exec node "$OPS_ROOT/ops/serve.mjs"
