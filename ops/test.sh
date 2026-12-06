@@ -16,11 +16,21 @@ trap 'rm -rf "$tmp"' EXIT
 # new-env.sh writes a 600 file with every required key and random secrets.
 check "$here/new-env.sh" "$tmp/a.env"
 check test "$(stat -f %Lp "$tmp/a.env" 2>/dev/null || stat -c %a "$tmp/a.env")" = 600
-for key in AUTH_SECRET POSTGRES_PASSWORD DATABASE_URL DIRECT_URL PORT DEV_LOGIN; do
+for key in AUTH_SECRET POSTGRES_PASSWORD DATABASE_URL DIRECT_URL AUTH_WS_CLIENT_ID AUTH_WS_CLIENT_SECRET HOST PORT DEV_LOGIN; do
   check grep -q "^$key=" "$tmp/a.env"
 done
 "$here/new-env.sh" "$tmp/b.env" >/dev/null
-check test "$(grep ^AUTH_SECRET= "$tmp/a.env")" != "$(grep ^AUTH_SECRET= "$tmp/b.env")"
+# Compare secrets without ever printing them.
+differs() {
+  if [ "$(grep "^$1=" "$2")" != "$(grep "^$1=" "$3")" ]; then
+    echo "ok   $1 differs between generated files"
+  else
+    echo "FAIL $1 is identical in two generated files"
+    fail=1
+  fi
+}
+differs AUTH_SECRET "$tmp/a.env" "$tmp/b.env"
+differs AUTH_WS_CLIENT_SECRET "$tmp/a.env" "$tmp/b.env"
 # It never overwrites.
 if "$here/new-env.sh" "$tmp/a.env" 2>/dev/null; then echo "FAIL new-env overwrote"; fail=1; else echo "ok   new-env refuses to overwrite"; fi
 

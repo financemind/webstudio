@@ -13,6 +13,8 @@ fi
 rand() { openssl rand -hex "$1"; }
 auth_secret="$(rand 32)"
 db_password="$(rand 24)"
+ws_client_id="$(rand 8)"
+ws_client_secret="$(rand 16)"
 
 umask 077
 cat >"$target" <<EOT
@@ -21,6 +23,9 @@ AUTH_SECRET=$auth_secret
 POSTGRES_PASSWORD=$db_password
 DATABASE_URL=postgresql://supabase_admin:$db_password@localhost:55432/webstudio?pgbouncer=true
 DIRECT_URL=postgresql://supabase_admin:$db_password@localhost:55432/webstudio
+AUTH_WS_CLIENT_ID=$ws_client_id
+AUTH_WS_CLIENT_SECRET=$ws_client_secret
+HOST=127.0.0.1
 PORT=3000
 DEV_LOGIN=true
 EOT
