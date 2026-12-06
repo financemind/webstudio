@@ -1,4 +1,3 @@
-import { isWebflowImageUrl } from "~/services/cms/webflow";
 import type { CsvTable } from "./csv";
 import { newField, slugify, visibleFields } from "./model";
 import {
@@ -8,7 +7,7 @@ import {
   type FieldType,
 } from "./types";
 
-export const WEBFLOW_SYSTEM_COLUMNS: ReadonlySet<string> = new Set([
+const SYSTEM_COLUMN_NAMES = [
   "Name",
   "Slug",
   "Collection ID",
@@ -19,7 +18,18 @@ export const WEBFLOW_SYSTEM_COLUMNS: ReadonlySet<string> = new Set([
   "Published On",
   "Archived",
   "Draft",
-]);
+];
+export const WEBFLOW_SYSTEM_COLUMNS: ReadonlySet<string> = new Set(
+  SYSTEM_COLUMN_NAMES
+);
+// Header matching is case-insensitive and ignores surrounding spaces.
+const normalizeHeader = (name: string) => name.trim().toLowerCase();
+const SYSTEM_COLUMNS_LOWER: ReadonlySet<string> = new Set(
+  SYSTEM_COLUMN_NAMES.map(normalizeHeader)
+);
+
+export const columnIndex = (table: CsvTable, name: string): number =>
+  table.header.findIndex((h) => normalizeHeader(h) === normalizeHeader(name));
 
 export type ColumnPlan = { index: number; column: string; sample: string } & (
   | { action: "skip" }
@@ -57,11 +67,8 @@ export const inferType = (
   if (filled.some((v) => HTML.test(v))) {
     return { type: "richText" };
   }
-  if (
-    firsts.every(
-      (v) => URL_RE.test(v) && (isWebflowImageUrl(v) || IMAGE_EXT.test(v))
-    )
-  ) {
+  // Webflow CDN also serves PDFs, so the host alone never makes an image.
+  if (firsts.every((v) => URL_RE.test(v) && IMAGE_EXT.test(v))) {
     return { type: "image" };
   }
   if (filled.every((v) => URL_RE.test(v))) {
@@ -112,7 +119,10 @@ export const planColumns = (
   const fields = visibleFields(collection.fields);
   const plans: ColumnPlan[] = [];
   table.header.forEach((column, index) => {
-    if (WEBFLOW_SYSTEM_COLUMNS.has(column) || column === "") {
+    if (
+      SYSTEM_COLUMNS_LOWER.has(normalizeHeader(column)) ||
+      column.trim() === ""
+    ) {
       return;
     }
     const values = table.rows.map((r) => r[index] ?? "");
@@ -213,15 +223,16 @@ export const rowsForImport = (
   table: CsvTable,
   fieldIdByIndex: Map<number, string>
 ) => {
-  const nameIndex = table.header.indexOf("Name");
-  const slugIndex = table.header.indexOf("Slug");
+  const nameIndex = columnIndex(table, "Name");
+  const slugIndex = columnIndex(table, "Slug");
   const rows: ImportRow[] = [];
   const skipped: number[] = [];
   table.rows.forEach((r, i) => {
     const name = (r[nameIndex] ?? "").trim();
     const slug = slugify((slugIndex >= 0 ? (r[slugIndex] ?? "") : "") || name);
     if (name === "" || slug === "") {
-      // +2: the header is line 1 and rows are 1-based
+      // Spreadsheet row number: the header is row 1, so data row i is i + 2.
+      // Quoted values may span lines, so this is not a file line number.
       skipped.push(i + 2);
       return;
     }

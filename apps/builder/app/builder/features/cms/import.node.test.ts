@@ -4,6 +4,7 @@ import { CsvError, MAX_CSV_ROWS, parseCsv } from "./csv";
 import {
   applyPlan,
   batchRows,
+  columnIndex,
   distinctValues,
   inferType,
   planColumns,
@@ -60,6 +61,7 @@ describe("inferType", () => {
     [["https://cdn.prod.website-files.com/x/y.jpg"], "image"],
     [["https://example.com/a.webp; https://example.com/b.webp"], "image"],
     [["https://example.com/page"], "link"],
+    [["https://cdn.prod.website-files.com/x/doc.pdf"], "link"],
     [["true", "false", "TRUE"], "switch"],
     [["1", "2.5", "-3"], "number"],
     [["2024-02-20", "2024-03-01T10:00:00.000Z"], "date"],
@@ -180,5 +182,36 @@ describe("mapping", () => {
       { name: "b", slug: "b", values: { x: "y".repeat(100) } },
     ];
     expect(batchRows(big, 25, 150).map((b) => b.length)).toEqual([1, 1]);
+  });
+});
+
+describe("header case and whitespace", () => {
+  test("columnIndex matches trimmed, case-insensitively", () => {
+    const t = parseCsv(" name ,SLUG,Summary");
+    expect(columnIndex(t, "Name")).toBe(0);
+    expect(columnIndex(t, "Slug")).toBe(1);
+    expect(columnIndex(t, "Missing")).toBe(-1);
+  });
+  test("name, SLUG and Summary are system or existing columns regardless of case", () => {
+    const t = parseCsv("name,SLUG,Summary\nFirst,first,Short");
+    const plans = planColumns(t, collection);
+    expect(plans.map((p) => [p.column, p.action])).toEqual([
+      ["Summary", "existing"],
+    ]);
+  });
+  test("rows take name and slug from case-insensitive headers", () => {
+    const t = parseCsv("name,SLUG,Summary\nFirst,first-one,Short\n,,x");
+    const { rows, skipped } = rowsForImport(t, new Map([[2, "id"]]));
+    expect(rows).toEqual([
+      { name: "First", slug: "first-one", values: { id: "Short" } },
+    ]);
+    expect(skipped).toEqual([3]);
+  });
+});
+
+describe("skipped row numbers", () => {
+  test("quoted newlines do not shift spreadsheet row numbers", () => {
+    const t = parseCsv('Name,Body\n"a\nb",x\n,y');
+    expect(rowsForImport(t, new Map()).skipped).toEqual([3]);
   });
 });
