@@ -70,7 +70,7 @@ export const customResponseHeader = z.object({
     .regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/, "Enter a valid HTTP header name")
     .refine(
       (name) => !platformHeaderNames.has(name.toLowerCase()),
-      "This header is managed by Webstudio Cloud"
+      "This header is managed by the hosting service"
     )
     .refine(
       (name) => !forbiddenCustomHeaderNames.has(name.toLowerCase()),

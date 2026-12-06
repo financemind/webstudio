@@ -38,7 +38,7 @@ export const Welcome = ({
           )}
         </Flex>
 
-        {hasBrandLink("docs") && (
+        {hasBrandLink("tutorial") && (
           <iframe
             width="560"
             height="315"

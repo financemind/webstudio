@@ -37,11 +37,11 @@ export const loadEmailResource = async (
     return {
       ok: false,
       status: 501,
-      statusText: "Email delivery requires Webstudio Cloud",
+      statusText: "Email delivery is not available on this hosting service",
       data: {
         error: {
           code: "EMAIL_NOT_CONFIGURED",
-          message: "Email delivery requires Webstudio Cloud",
+          message: "Email delivery is not available on this hosting service",
           retryable: false,
         },
       },

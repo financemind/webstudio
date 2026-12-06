@@ -100,7 +100,7 @@ import {
   getStaticPublishStatusDisplay,
 } from "./publish-status";
 import { DomainStatusButton } from "./domain-status-button";
-import { brandLink, hasBrandLink } from "~/shared/brand";
+import { brandLink, hasBrandLink, brandUpgradeCopy } from "~/shared/brand";
 
 type PublishUiState = {
   isPublishing: boolean;
@@ -717,7 +717,9 @@ const UpgradeBanner = ({
     return (
       <PanelBanner>
         <Text variant="regularBold">
-          Upgrade to publish more than {maxDailyPublishesPerUser} times per day:
+          {hasBrandLink("pricing")
+            ? `Upgrade to publish more than ${maxDailyPublishesPerUser} times per day:`
+            : `Daily publish limit reached (${maxDailyPublishesPerUser} per day).`}
         </Text>
         {hasBrandLink("pricing") && (
           <LinkButton
@@ -743,7 +745,12 @@ const UpgradeBanner = ({
           width={rawTheme.spacing[28]}
           style={{ aspectRatio: "4.1" }}
         />
-        <Text variant="regularBold">Following Pro features are used:</Text>
+        <Text variant="regularBold">
+          {brandUpgradeCopy(
+            "Following Pro features are used:",
+            "Following features aren't available on this plan:"
+          )}
+        </Text>
         <Text as="ul" color="destructive" css={{ paddingLeft: "1em" }}>
           {Array.from(restrictedFeatures).map(
             ([message, { navigate, view, info } = {}], index) => (
@@ -778,7 +785,10 @@ const UpgradeBanner = ({
           )}
         </Text>
         <Text>
-          You can delete these features or upgrade to publish to custom domains.
+          {brandUpgradeCopy(
+            "You can delete these features or upgrade to publish to custom domains.",
+            "You can delete these features to publish to custom domains."
+          )}
         </Text>
         {hasBrandLink("pricing") && (
           <Flex align="center" gap={1}>
@@ -796,9 +806,15 @@ const UpgradeBanner = ({
       <PanelBanner>
         <Text variant="regular">
           <Text variant="regularBold" inline>
-            Upgrade to a Pro account
+            {brandUpgradeCopy(
+              "Upgrade to a Pro account",
+              "Domain limit reached."
+            )}
           </Text>{" "}
-          to add unlimited domains and publish to each domain individually.
+          {brandUpgradeCopy(
+            "to add unlimited domains and publish to each domain individually.",
+            "More domains can't be added on this plan."
+          )}
         </Text>
         {hasBrandLink("pricing") && (
           <Flex align="center" gap={1}>

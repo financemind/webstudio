@@ -30,7 +30,7 @@ import {
   ProjectSettingsDeleteRuleButton,
   ProjectSettingsRuleList,
 } from "./rule-list";
-import { brandLink, hasBrandLink } from "~/shared/brand";
+import { brandLink, hasBrandLink, brandUpgradeCopy } from "~/shared/brand";
 
 const saveAuthRoutes = (authRoutes: WsAuthRoute[]) => {
   executeRuntimeMutation({
@@ -111,8 +111,10 @@ export const SectionAuth = () => {
                 <>
                   <br />
                   <Text>
-                    Authentication is a Pro feature. You can publish to staging
-                    for free; upgrade to Pro to publish to custom domains.
+                    {brandUpgradeCopy(
+                      "Authentication is a Pro feature. You can publish to staging for free; upgrade to Pro to publish to custom domains.",
+                      "Authentication on custom domains isn't available on this plan."
+                    )}
                   </Text>
                   {hasBrandLink("pricing") && (
                     <LinkButton

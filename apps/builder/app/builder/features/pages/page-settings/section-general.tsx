@@ -27,7 +27,7 @@ import type {
   PageSettingsValues,
 } from "@webstudio-is/project-build/runtime";
 import { usePageSettingsText, type OnChange } from "./shared";
-import { brandLink, hasBrandLink } from "~/shared/brand";
+import { brandLink, hasBrandLink, brandUpgradeCopy } from "~/shared/brand";
 
 const autoSelectHandler: FocusEventHandler<HTMLInputElement> = (event) =>
   event.target.select();
@@ -63,8 +63,11 @@ const PathField = ({
                   <br />
                   <Text>
                     To make the path dynamic and use it with CMS, you can use
-                    parameters and other features. You can publish to staging
-                    for free; upgrade to Pro to publish to custom domains.
+                    parameters and other features.{" "}
+                    {brandUpgradeCopy(
+                      "You can publish to staging for free; upgrade to Pro to publish to custom domains.",
+                      "Custom domains aren't available on this plan."
+                    )}
                   </Text>
                   {hasBrandLink("pricing") && (
                     <LinkButton
@@ -218,9 +221,10 @@ const RedirectField = ({
                 <>
                   <br />
                   <Text>
-                    Redirects are a Pro publishing feature. You can publish to
-                    staging for free; upgrade to Pro to publish to custom
-                    domains.
+                    {brandUpgradeCopy(
+                      "Redirects are a Pro publishing feature. You can publish to staging for free; upgrade to Pro to publish to custom domains.",
+                      "Redirects on custom domains aren't available on this plan."
+                    )}
                   </Text>
                   {hasBrandLink("pricing") && (
                     <LinkButton

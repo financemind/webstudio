@@ -45,7 +45,7 @@ import {
 import { CopyToClipboard } from "~/shared/copy-to-clipboard";
 import { useIds } from "../form-utils";
 import type { BuilderMode } from "../nano-states";
-import { brandLink, hasBrandLink } from "~/shared/brand";
+import { brandLink, hasBrandLink, brandUpgradeCopy } from "~/shared/brand";
 
 const Item = (props: ComponentProps<typeof Flex>) => (
   <PanelContent as={Flex} direction="column" gap="1" {...props} />
@@ -64,8 +64,11 @@ const UpgradeLink = () =>
 export const ShareLinkSecurityNotice = () => (
   <PanelBanner variant="warning">
     <Text>
-      Sharing links over insecure channels can expose project access. Upgrade to
-      the Team plan for safer collaboration.
+      Sharing links over insecure channels can expose project access.{" "}
+      {brandUpgradeCopy(
+        "Upgrade to the Team plan for safer collaboration.",
+        "Share them only with people you trust."
+      )}
     </Text>
     <UpgradeLink />
   </PanelBanner>

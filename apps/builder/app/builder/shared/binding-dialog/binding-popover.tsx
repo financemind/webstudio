@@ -54,7 +54,7 @@ import { computeExpressionWithinScope } from "@webstudio-is/project-build/runtim
 import { ValuePreviewFrame } from "../variable-value-preview";
 import { normalizeEditorValue } from "~/shared/code-editor-base";
 import { useAsyncValue } from "~/shared/use-async-value";
-import { brandLink } from "~/shared/brand";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 const SEARCH_INDEX_STEPS_PER_CHUNK = 500;
 const SEARCH_INDEX_CHUNK_BUDGET_MS = 8;
@@ -458,7 +458,7 @@ const BindingPanel = ({
                         Use JavaScript syntax to access variables along with
                         comparison and arithmetic operators.
                       </Text>
-                      {brandLink("docs") !== undefined && (
+                      {hasBrandLink("docs") && (
                         <IconLink
                           aria-label="About the expression editor"
                           href={brandLink("docs")}

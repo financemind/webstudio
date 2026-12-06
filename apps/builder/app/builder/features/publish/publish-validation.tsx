@@ -352,19 +352,7 @@ export const reportPublishValidationFailure = (
   if (showToast) {
     toast.error(visibleMessage.slice(0, 200));
   }
-  const mcpUrl = "https://wstd.us/mcp";
-  const mcpUrlIndex = message.indexOf(mcpUrl);
-  const details = hideDetails ? undefined : mcpUrlIndex === -1 ? (
-    message
-  ) : (
-    <>
-      {message.slice(0, mcpUrlIndex)}
-      <Link href={mcpUrl} target="_blank" rel="noreferrer">
-        Webstudio MCP
-      </Link>
-      {message.slice(mcpUrlIndex + mcpUrl.length)}
-    </>
-  );
+  const details = hideDetails ? undefined : message;
   setFindings([
     ...getPublishAuditFindings(getPrePublishAudit()),
     {

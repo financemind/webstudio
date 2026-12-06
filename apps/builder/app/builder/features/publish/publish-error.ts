@@ -50,9 +50,7 @@ export const getPublishValidationErrorMessage = (
               .replace("Root / ", "")
               .replaceAll(" / ", " > ")}`;
       return [
-        `Publish validation couldn’t read “${formatAssetName(
-          asset
-        )}” in ${location}.`,
+        `Publish validation couldn’t read “${formatAssetName(asset)}” in ${location}.`,
         "Try again.",
         `Document ID: ${documentId}.`,
       ].join(" ");

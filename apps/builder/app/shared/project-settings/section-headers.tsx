@@ -31,7 +31,7 @@ import {
   responseHeaderNames,
 } from "./response-header-suggestions";
 import { getExistingRoutePaths, sectionSpacing } from "./utils";
-import { brandLink, hasBrandLink } from "~/shared/brand";
+import { brandLink, hasBrandLink, brandUpgradeCopy } from "~/shared/brand";
 
 export const SectionHeaders = ({
   executeMutation = executeRuntimeMutation,
@@ -115,8 +115,10 @@ export const SectionHeaders = ({
                 <>
                   <br />
                   <Text>
-                    Custom headers on a custom domain require Pro. Defaults and
-                    staging are free.
+                    {brandUpgradeCopy(
+                      "Custom headers on a custom domain require Pro. Defaults and staging are free.",
+                      "Custom headers on a custom domain aren't available on this plan."
+                    )}
                   </Text>
                   {hasBrandLink("pricing") && (
                     <LinkButton

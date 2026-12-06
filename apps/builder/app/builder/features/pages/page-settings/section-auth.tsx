@@ -19,7 +19,7 @@ import type {
   PageSettingsValues,
 } from "@webstudio-is/project-build/runtime";
 import type { OnChange } from "./shared";
-import { brandLink, hasBrandLink } from "~/shared/brand";
+import { brandLink, hasBrandLink, brandUpgradeCopy } from "~/shared/brand";
 
 const emptyAuth: PageSettingsValues["auth"] = {
   login: "",
@@ -81,9 +81,10 @@ export const AuthSection = ({
                   <>
                     <br />
                     <Text>
-                      Page authentication is a Pro feature. You can publish to
-                      staging for free; upgrade to Pro to publish to custom
-                      domains.
+                      {brandUpgradeCopy(
+                        "Page authentication is a Pro feature. You can publish to staging for free; upgrade to Pro to publish to custom domains.",
+                        "Page authentication on custom domains isn't available on this plan."
+                      )}
                     </Text>
                     {hasBrandLink("pricing") && (
                       <LinkButton

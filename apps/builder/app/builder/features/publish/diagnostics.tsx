@@ -1,3 +1,4 @@
+import { brandUpgradeCopy } from "~/shared/brand";
 import { getDiagnosticsReport } from "./diagnostics-utils";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import {
@@ -311,7 +312,12 @@ const SessionPublishList = ({
       <PanelContent as={Flex} direction="column" gap={3}>
         {!canViewPublishLogs && (
           <PanelBanner variant="info" role="note">
-            <Text>Upgrade to Pro to view publish logs.</Text>
+            <Text>
+              {brandUpgradeCopy(
+                "Upgrade to Pro to view publish logs.",
+                "Publish logs aren't available on this plan."
+              )}
+            </Text>
           </PanelBanner>
         )}
         {items.length === 0 && (

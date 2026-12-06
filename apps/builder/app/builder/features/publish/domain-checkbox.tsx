@@ -11,7 +11,7 @@ import {
 
 import { $project } from "~/shared/sync/data-stores";
 import { $permissions } from "~/shared/nano-states";
-import { brandLink, hasBrandLink } from "~/shared/brand";
+import { brandLink, hasBrandLink, brandUpgradeCopy } from "~/shared/brand";
 
 export const domainToPublishName = "domainToPublish[]";
 
@@ -95,7 +95,10 @@ export const DomainCheckbox = (props: DomainCheckboxProps) => {
           <>
             <br />
             <br />
-            Upgrade to Pro account to publish to each domain individually.
+            {brandUpgradeCopy(
+              "Upgrade to Pro account to publish to each domain individually.",
+              "Publishing to each domain individually isn't available on this plan."
+            )}
             <br /> <br />
             {hasBrandLink("pricing") && (
               <LinkButton

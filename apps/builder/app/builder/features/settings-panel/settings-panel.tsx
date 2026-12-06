@@ -19,7 +19,7 @@ import { $dataSources, $instances, $props } from "~/shared/sync/data-stores";
 import { ExpressionCompletionScopeContext } from "~/builder/shared/expression-editor";
 import { getFormProgressCompletionScope } from "./form-context-preview";
 import { useCallback } from "react";
-import { brandLink, hasBrandLink } from "~/shared/brand";
+import { brandLink, hasBrandLink, brandUpgradeCopy } from "~/shared/brand";
 
 export const SettingsPanel = ({
   selectedInstance,
@@ -59,11 +59,15 @@ export const SettingsPanel = ({
               width={rawTheme.spacing[28]}
               style={{ aspectRatio: "4.1" }}
             />
-            <Text variant="regularBold">Upgrade for CMS on custom domains</Text>
+            <Text variant="regularBold">
+              {brandUpgradeCopy(
+                "Upgrade for CMS on custom domains",
+                "CMS isn't available on custom domains on this plan."
+              )}
+            </Text>
             <Text>
               Integrate content from other tools to create blogs, directories,
-              and any other structured content. You can preview CMS on staging
-              without upgrading.
+              and any other structured content. You can preview CMS on staging.
             </Text>
             {hasBrandLink("pricing") && (
               <Flex align="center" gap={1}>

@@ -23,7 +23,7 @@ import { $project } from "~/shared/sync/data-stores";
 import { $permissions } from "~/shared/nano-states";
 import { sectionSpacing } from "./utils";
 import cmsUpgradeBanner from "../cms-upgrade-banner.svg?url";
-import { brandLink, hasBrandLink } from "~/shared/brand";
+import { brandLink, hasBrandLink, brandUpgradeCopy } from "~/shared/brand";
 
 const formatPublishDate = (date: string) => {
   try {
@@ -133,7 +133,12 @@ export const SectionBackups = ({
             width={rawTheme.spacing[28]}
             style={{ aspectRatio: "4.1" }}
           />
-          <Text variant="regularBold">Upgrade to restore from backups</Text>
+          <Text variant="regularBold">
+            {brandUpgradeCopy(
+              "Upgrade to restore from backups",
+              "Restoring from backups isn't available on this plan."
+            )}
+          </Text>
           {hasBrandLink("pricing") && (
             <Flex align="center" gap={1}>
               <UpgradeIcon />

@@ -119,7 +119,7 @@ import {
   getPreviewResourceFormProps,
 } from "./preview-resource-form";
 import { getPreviewCurrentUrl } from "./preview-current-url";
-import { brandLink } from "~/shared/brand";
+import { brandLink, hasBrandLink } from "~/shared/brand";
 
 const getHtmlEmbedCanvasProps = ({
   component,
@@ -310,7 +310,7 @@ const InvalidCollectionDataStub = forwardRef<
       The Collection component requires an array in the data property. When
       binding external data, it is likely that the array is nested somewhere
       within, and you need to provide the correct path in the binding.
-      {brandLink("docs") !== undefined && (
+      {hasBrandLink("docs") && (
         <>
           {" "}
           <a

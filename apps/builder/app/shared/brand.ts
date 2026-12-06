@@ -36,8 +36,8 @@ export type BrandLinkKey =
   | "changelog"
   | "inception"
   | "cli"
-  | "mcp"
-  | "ssg";
+  | "ssg"
+  | "tutorial";
 
 export const brandLink = (key: BrandLinkKey): string | undefined => {
   void key;
@@ -45,3 +45,10 @@ export const brandLink = (key: BrandLinkKey): string | undefined => {
 };
 
 export const hasBrandLink = (key: BrandLinkKey) => brandLink(key) !== undefined;
+
+/**
+ * Upgrade prompts ("Upgrade to Pro ...") have no action without a pricing
+ * link, so they fall back to a neutral statement of the limit.
+ */
+export const brandUpgradeCopy = (upstream: string, neutral: string) =>
+  hasBrandLink("pricing") ? upstream : neutral;
