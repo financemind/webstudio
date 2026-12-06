@@ -587,6 +587,14 @@ export const runtimeOutputSchemas = {
     unsupportedConversions: z.array(unsupportedRuntimeConversion),
     warnings: expressionWarnings,
   }),
+  "cms.createTemplatePage": looseObject({
+    pageId: id,
+    rootInstanceId: id,
+    resourceId: id,
+    dataSourceId: id.optional(),
+    instanceIds: stringArray,
+    warnings: expressionWarnings,
+  }),
   "instances.insertComponent": componentInsertResult,
   "instances.insertCollection": insertCollectionResult.extend({
     warnings: expressionWarnings.optional(),

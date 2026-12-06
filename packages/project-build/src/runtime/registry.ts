@@ -36,6 +36,7 @@ import * as pageCopy from "./page-copy";
 import * as pages from "./pages";
 import * as projectSettings from "./project-settings";
 import * as props from "./props";
+import * as cmsTemplate from "./cms-template";
 import * as runtimeUi from "./runtime-ui";
 import * as projectSearch from "./project-search";
 import * as slot from "./slot";
@@ -1270,6 +1271,17 @@ export const builderRuntimeOperations = [
     runtimeUi.integrateRuntimeUiInput,
     ({ state, input, context }) =>
       runtimeUi.integrateRuntimeUi(state, input, context)
+  ),
+  runtimeOperation(
+    "cms.createTemplatePage",
+    api("create-cms-template-page", "createCmsTemplatePage"),
+    mutationContract({
+      readNamespaces: components.componentInsertReadNamespaces,
+      writeNamespaces: components.componentInsertReadNamespaces,
+    }),
+    cmsTemplate.cmsTemplatePageInput,
+    ({ state, input, context }) =>
+      cmsTemplate.createCmsTemplatePage(state, input, context)
   ),
   runtimeOperation(
     "instances.insertComponent",
