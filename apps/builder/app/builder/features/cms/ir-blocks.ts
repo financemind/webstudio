@@ -55,11 +55,17 @@ const expr = (expression: string) => ({ expression });
 const item = "collectionItem";
 /** The CMS's per-locale formatted value (dates, numbers), falling back to the raw value. */
 const shown = (key: string) =>
-  `${read(read(item, "_formatted"), key)} ?? ${read(item, key)} ?? ""`;
+  `(${read(read(item, "_formatted"), key)} ?? ${read(item, key)} ?? "")`;
 
 const TABLE_STYLE = "display: block; overflow-x: auto; width: 100%;";
+// minmax(0, …) lets long values (e.g. FI's longest role names) wrap instead of widening their column
+const gridColumns = (columns: string) =>
+  columns
+    .split(" ")
+    .map((fr) => `minmax(0, ${fr})`)
+    .join(" ");
 const rowStyle = (columns: string) =>
-  `display: grid; grid-template-columns: ${columns}; column-gap: 16px; min-width: 640px; padding-top: 10px; padding-bottom: 10px; border-bottom: 1px solid #e5e5e5;`;
+  `display: grid; grid-template-columns: ${gridColumns(columns)}; column-gap: 16px; overflow-wrap: anywhere; min-width: 640px; padding-top: 10px; padding-bottom: 10px; border-bottom: 1px solid #e5e5e5;`;
 const HEAD_STYLE = "font-weight: 600;";
 
 const cell = (label: string, content: FragmentNode["children"]) => ({

@@ -108,7 +108,11 @@ describe("IR blocks", () => {
       "Pris",
     ]);
     expect(expressions(sv.itemFragment)).toContain(
-      'collectionItem?.["_formatted"]?.["volume"] ?? collectionItem?.["volume"] ?? ""'
+      '(collectionItem?.["_formatted"]?.["volume"] ?? collectionItem?.["volume"] ?? "")'
+    );
+    // the currency follows the price, whichever value the price comes from
+    expect(expressions(sv.itemFragment)).toContain(
+      '(collectionItem?.["_formatted"]?.["price"] ?? collectionItem?.["price"] ?? "") + " " + (collectionItem?.["currency"] ?? "")'
     );
     expect(sv.searchParams).toContainEqual({
       name: "sort",
