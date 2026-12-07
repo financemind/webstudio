@@ -277,3 +277,27 @@ export const uploadMedia = (
   body.set("_payload", JSON.stringify({ projectId: p, alt }));
   return c.request<{ doc: Doc }>(p, "/api/media", { method: "POST", body });
 };
+
+export const listDraftItems = (
+  c: CmsClient,
+  p: string,
+  collectionId: string,
+  limit: number
+): Promise<CmsResult<{ docs: Doc[]; totalDocs: number }>> =>
+  c.request(p, "/api/cmsItems", {
+    query: {
+      "where[cmsCollection][equals]": collectionId,
+      "where[_status][equals]": "draft",
+      draft: true,
+      depth: 0,
+      limit,
+      sort: "createdAt",
+    },
+  });
+
+export const publishItem = (c: CmsClient, p: string, itemId: string) =>
+  c.request<{ doc: Doc }>(p, `/api/cmsItems/${id(itemId)}`, {
+    method: "PATCH",
+    query: { depth: 0 },
+    json: { _status: "published" },
+  });

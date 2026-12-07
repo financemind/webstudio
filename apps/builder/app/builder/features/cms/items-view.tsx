@@ -49,6 +49,42 @@ export const ItemsView = ({
   const [page, setPage] = useState(1);
   const [list, setList] = useState<List<CmsItem>>();
   const [error, setError] = useState<string>();
+  const [reloadKey, setReloadKey] = useState(0);
+  const [confirming, setConfirming] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [failures, setFailures] = useState<{ slug: string; error: string }[]>(
+    []
+  );
+
+  const publishAll = async () => {
+    setConfirming(false);
+    setRunning(true);
+    setFailures([]);
+    let total = 0;
+    const failedBySlug = new Map<string, string>();
+    while (true) {
+      const result = await cmsApi.publishAll(collection.id);
+      if (result.ok === false) {
+        toast.error(result.error.message);
+        break;
+      }
+      total += result.data.published;
+      for (const item of result.data.failed) {
+        failedBySlug.set(item.slug, item.error);
+      }
+      if (result.data.remaining === 0 || result.data.published === 0) {
+        break;
+      }
+    }
+    setFailures(
+      Array.from(failedBySlug, ([slug, message]) => ({ slug, error: message }))
+    );
+    if (total > 0) {
+      toast.success(`${total} published`);
+    }
+    setRunning(false);
+    setReloadKey((key) => key + 1);
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -79,7 +115,7 @@ export const ItemsView = ({
     return () => {
       cancelled = true;
     };
-  }, [collection.id, locale, page, debounced, refreshKey]);
+  }, [collection.id, locale, page, debounced, refreshKey, reloadKey]);
 
   return (
     <Flex direction="column" css={{ minHeight: 0, flexGrow: 1 }}>
@@ -126,6 +162,46 @@ export const ItemsView = ({
               Create template page
             </Button>
           )}
+          {canStructure && (
+            <Button
+              type="button"
+              color="neutral"
+              disabled={running || confirming}
+              onClick={() => setConfirming(true)}
+            >
+              Publish all drafts
+            </Button>
+          )}
+        </Flex>
+      )}
+      {canStructure && confirming && (
+        <Flex direction="column" gap="2" css={{ padding: "0 8px 8px" }}>
+          <Text>
+            Publish every item that has a draft in {collection.name}? This makes
+            them live.
+          </Text>
+          <Flex gap="2">
+            <Button type="button" disabled={running} onClick={publishAll}>
+              Publish all
+            </Button>
+            <Button
+              type="button"
+              color="ghost"
+              disabled={running}
+              onClick={() => setConfirming(false)}
+            >
+              Cancel
+            </Button>
+          </Flex>
+        </Flex>
+      )}
+      {canStructure && failures.length > 0 && (
+        <Flex direction="column" gap="1" css={{ padding: "0 8px 8px" }}>
+          {failures.map((item) => (
+            <Text key={item.slug} color="destructive">
+              {item.slug}: {item.error}
+            </Text>
+          ))}
         </Flex>
       )}
       <Separator />

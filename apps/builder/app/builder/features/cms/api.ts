@@ -164,6 +164,12 @@ export const cmsApi = {
         error?: string;
       }[];
     }>(`/rest/cms/collections/${e(collectionId)}/import`, send("POST", body)),
+  publishAll: (id: string) =>
+    call<{
+      published: number;
+      failed: { slug: string; error: string }[];
+      remaining: number;
+    }>(`/rest/cms/collections/${e(id)}/publish-all`, send("POST")),
   uploadMedia: (file: File, alt: string) => {
     const body = new FormData();
     body.set("file", file);
