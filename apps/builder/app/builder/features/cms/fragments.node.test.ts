@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { webstudioFragment } from "@webstudio-is/sdk";
+import { parseTemplateCss } from "@webstudio-is/template";
 import {
   buildFragment,
   cardFragment,
@@ -113,7 +114,7 @@ describe("cardFragment", () => {
     expect(expressions(fragment)).toEqual(
       expect.arrayContaining([
         'collectionItem?.["name"] ?? ""',
-        'collectionItem?.["published-on"] ?? ""',
+        'collectionItem?.["_formatted"]?.["published-on"] ?? collectionItem?.["published-on"] ?? ""',
         'collectionItem?.["cover"]?.url ?? ""',
         '"/news/" + collectionItem?.["slug"]',
       ])
@@ -121,6 +122,50 @@ describe("cardFragment", () => {
     const optimize = fragment.props.find((p) => p.name === "optimize");
     expect(optimize).toMatchObject({ type: "boolean", value: false });
     expect(fragment.styles.length).toBeGreaterThan(0);
+  });
+
+  test("image is 16 / 9 by default and follows the image shape", () => {
+    const aspectRatio = (imageShape?: "wide" | "square" | "portrait") => {
+      const fragment = cardFragment({
+        fields,
+        cardFieldIds: ["f3"],
+        imageShape,
+      });
+      const image = fragment.instances.find((i) => i.component === "Image")!;
+      const selection = fragment.styleSourceSelections.find(
+        (s) => s.instanceId === image.id
+      )!;
+      return fragment.styles.find(
+        (s) =>
+          s.styleSourceId === selection.values[0] &&
+          s.property === "aspectRatio"
+      )?.value;
+    };
+    expect(aspectRatio()).toEqual(
+      parseTemplateCss("aspect-ratio: 16 / 9")[0]!.value
+    );
+    expect(aspectRatio("square")).toEqual(
+      parseTemplateCss("aspect-ratio: 1 / 1")[0]!.value
+    );
+    expect(aspectRatio("portrait")).toEqual(
+      parseTemplateCss("aspect-ratio: 4 / 5")[0]!.value
+    );
+  });
+
+  test("link text follows the locale, Swedish by default", () => {
+    const linkText = (locale?: "sv" | "en") => {
+      const fragment = cardFragment({
+        fields,
+        cardFieldIds: [],
+        linkPath: "/news/",
+        locale,
+      });
+      const link = fragment.instances.find((i) => i.tag === "a")!;
+      return link.children.find((c) => c.type === "text")?.value;
+    };
+    expect(linkText("sv")).toBe("Läs mer");
+    expect(linkText()).toBe("Läs mer");
+    expect(linkText("en")).toBe("Read more");
   });
 
   test("no link when the link is off", () => {
@@ -153,6 +198,7 @@ describe("templateBodyFragment", () => {
     });
     expect(expressions(fragment)).toEqual(
       expect.arrayContaining([
+        'newsSvItem.data?.["_formatted"]?.["published-on"] ?? newsSvItem.data?.["published-on"] ?? ""',
         'newsSvItem.data?.["author"]?.name ?? ""',
         'newsSvItem.data?.["site"]?.url ?? "#"',
       ])

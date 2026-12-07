@@ -93,15 +93,48 @@ export const itemUrlExpression = (
     `${publicListUrl(publicUrl, projectId, collection)}/`
   )} + system.params.slug`;
 
-export const sortOptions = (fields: FieldDefinition[]) => [
-  { value: "-createdAt", label: "Newest first" },
-  { value: "createdAt", label: "Oldest first" },
-  ...visibleFields(fields)
-    .filter((f) => f.type === "date" || f.type === "number")
-    .flatMap((f) => [
-      { value: `-${f.key}`, label: `${f.label}, high to low` },
-      { value: f.key, label: `${f.label}, low to high` },
-    ]),
+export const sortOptions = (fields: FieldDefinition[]) => {
+  const visible = visibleFields(fields);
+  return [
+    ...visible
+      .filter((f) => f.type === "date")
+      .flatMap((f) => [
+        { value: `-${f.key}`, label: `${f.label}, newest first` },
+        { value: f.key, label: `${f.label}, oldest first` },
+      ]),
+    ...visible
+      .filter((f) => f.type === "number")
+      .flatMap((f) => [
+        { value: `-${f.key}`, label: `${f.label}, high to low` },
+        { value: f.key, label: `${f.label}, low to high` },
+      ]),
+    { value: "-createdAt", label: "Recently added" },
+    { value: "createdAt", label: "First added" },
+  ];
+};
+
+/** A list filter: equality on one field and/or a lower bound on one date field. */
+export type ListFilter = {
+  equals?: { key: string; value: string };
+  upcoming?: string;
+};
+
+/** Field types a filter can compare for equality. */
+export const FILTER_EQUALS_TYPES: ReadonlySet<FieldType> = new Set<FieldType>([
+  "option",
+  "switch",
+]);
+
+export const filterValues = (field: FieldDefinition): string[] =>
+  field.type === "switch" ? ["true", "false"] : (field.options ?? []);
+
+export const filterSearchParams = (filter: ListFilter) => [
+  ...(filter.equals
+    ? [{ name: `where[${filter.equals.key}]`, value: filter.equals.value }]
+    : []),
+  ...(filter.upcoming
+    ? [{ name: `where[${filter.upcoming}][gte]`, value: "today" }]
+    : []),
 ];
 
 export const clampLimit = (value: number) =>

@@ -4,6 +4,8 @@ import {
   dataSourceName,
   defaultCardFields,
   descriptionExpression,
+  filterSearchParams,
+  filterValues,
   isTemplatePath,
   itemUrlExpression,
   listPathDefault,
@@ -68,15 +70,49 @@ describe("binding helpers", () => {
     );
   });
 
-  test("sort options, limit and search params", () => {
-    expect(sortOptions(fields).map((o) => o.value)).toEqual([
-      "-createdAt",
-      "createdAt",
-      "-published-on",
-      "published-on",
-      "-price",
-      "price",
+  test("sort options put dates and numbers first, creation time last", () => {
+    expect(sortOptions(fields)).toEqual([
+      { value: "-published-on", label: "Published on, newest first" },
+      { value: "published-on", label: "Published on, oldest first" },
+      { value: "-price", label: "Price, high to low" },
+      { value: "price", label: "Price, low to high" },
+      { value: "-createdAt", label: "Recently added" },
+      { value: "createdAt", label: "First added" },
     ]);
+  });
+
+  test("list filters become search params", () => {
+    expect(
+      filterSearchParams({
+        equals: { key: "group", value: "Board" },
+        upcoming: "starts",
+      })
+    ).toEqual([
+      { name: "where[group]", value: "Board" },
+      { name: "where[starts][gte]", value: "today" },
+    ]);
+    expect(filterSearchParams({})).toEqual([]);
+  });
+
+  test("filter values come from options or are true and false for switches", () => {
+    const option: FieldDefinition = {
+      id: "f7",
+      key: "group",
+      label: "Group",
+      type: "option",
+      options: ["Board", "Staff"],
+    };
+    const switchField: FieldDefinition = {
+      id: "f8",
+      key: "featured",
+      label: "Featured",
+      type: "switch",
+    };
+    expect(filterValues(option)).toEqual(["Board", "Staff"]);
+    expect(filterValues(switchField)).toEqual(["true", "false"]);
+  });
+
+  test("limit and search params", () => {
     expect(clampLimit(0)).toBe(12);
     expect(clampLimit(Number.NaN)).toBe(12);
     expect(clampLimit(500)).toBe(100);

@@ -3,7 +3,9 @@ import { camelCaseProperty } from "@webstudio-is/css-data";
 import { parseTemplateCss } from "@webstudio-is/template";
 import { read } from "./binding";
 import { visibleFields } from "./model";
-import type { FieldDefinition } from "./types";
+import type { FieldDefinition, Locale } from "./types";
+
+export type ImageShape = "wide" | "square" | "portrait";
 
 type Child = FragmentNode | { text: string } | { expression: string };
 export type FragmentNode = {
@@ -96,8 +98,10 @@ export const buildFragment = (roots: FragmentNode[]): WebstudioFragment => {
 
 const CARD_STYLE =
   "display: flex; flex-direction: column; row-gap: 8px; padding: 16px; border: 1px solid #e5e5e5; border-radius: 8px;";
-const IMAGE_STYLE =
-  "width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px;";
+const imageStyle = (shape: ImageShape) =>
+  `width: 100%; height: auto; aspect-ratio: ${
+    { wide: "16 / 9", square: "1 / 1", portrait: "4 / 5" }[shape]
+  }; object-fit: cover; border-radius: 4px;`;
 const BODY_STYLE =
   "display: flex; flex-direction: column; row-gap: 16px; max-width: 720px; margin-left: auto; margin-right: auto; padding: 32px 16px;";
 
@@ -130,7 +134,8 @@ const expr = (expression: string) => ({ expression });
 const fieldNode = (
   field: FieldDefinition,
   base: string,
-  mode: "card" | "page"
+  mode: "card" | "page",
+  shape: ImageShape = "wide"
 ): FragmentNode | undefined => {
   const value = read(base, field.key);
   switch (field.type) {
@@ -143,7 +148,7 @@ const fieldNode = (
           alt: expr(`${value}?.alt ?? ""`),
           optimize: false,
         },
-        style: IMAGE_STYLE,
+        style: imageStyle(shape),
       };
     case "richText":
       return mode === "page"
@@ -173,10 +178,21 @@ const fieldNode = (
         label: field.label,
         children: [expr(`${value}?.name ?? ""`)],
       };
+    case "date":
+      // The public item formats dates in Stockholm time; fall back to the raw value.
+      return {
+        component: "ws:element",
+        tag: "p",
+        label: field.label,
+        children: [
+          expr(
+            `${read(read(base, "_formatted"), field.key)} ?? ${value} ?? ""`
+          ),
+        ],
+      };
     case "plainText":
     case "option":
     case "number":
-    case "date":
       return {
         component: "ws:element",
         tag: "p",
@@ -193,10 +209,14 @@ export const cardFragment = ({
   fields,
   cardFieldIds,
   linkPath,
+  imageShape,
+  locale,
 }: {
   fields: FieldDefinition[];
   cardFieldIds: string[];
   linkPath?: string;
+  imageShape?: ImageShape;
+  locale?: Locale;
 }) => {
   const item = "collectionItem";
   const chosen = visibleFields(fields).filter((f) =>
@@ -205,7 +225,7 @@ export const cardFragment = ({
   const image = chosen.find((f) => f.type === "image");
   const children: FragmentNode[] = [];
   if (image !== undefined) {
-    children.push(fieldNode(image, item, "card")!);
+    children.push(fieldNode(image, item, "card", imageShape ?? "wide")!);
   }
   children.push({
     component: "ws:element",
@@ -231,7 +251,7 @@ export const cardFragment = ({
       props: {
         href: expr(`${JSON.stringify(prefix)} + ${read(item, "slug")}`),
       },
-      children: [{ text: "Read more" }],
+      children: [{ text: locale === "en" ? "Read more" : "Läs mer" }],
     });
   }
   return buildFragment([
