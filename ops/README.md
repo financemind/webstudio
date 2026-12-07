@@ -65,7 +65,7 @@ aws ec2 create-snapshot --region eu-north-1 --volume-id $(aws ec2 describe-insta
 ## Sync upstream (monthly)
 
 `git fetch upstream && git merge upstream/main`, then `ops/test.sh`, `pnpm dev` locally, push, deploy.
-Our changes to upstream code: `apps/builder/vite.config.ts` (`WEBSTUDIO_SELF_HOSTED`, `WEBSTUDIO_BUILD_DIR`), and one internal operation registered in `packages/project-build/src/runtime/registry.ts` and `output-schemas.ts` (`system.createCmsTemplatePage`). Read `apps/builder/backend/lib.sh` for changes: our `ops/` scripts call its functions.
+Our changes to upstream code: `apps/builder/vite.config.ts` (`WEBSTUDIO_SELF_HOSTED`, `WEBSTUDIO_BUILD_DIR`), and two internal operations registered in `packages/project-build/src/runtime/registry.ts` and `output-schemas.ts` (`system.createCmsTemplatePage`, `system.insertCmsList`). Read `apps/builder/backend/lib.sh` for changes: our `ops/` scripts call its functions.
 
 ## CMS
 
@@ -75,7 +75,7 @@ Permits: view reads, edit works with items (create, save, publish, schedule, med
 
 Build and higher also get:
 
-- **Add list to page** and **Create template page** in a collection's items view. Both add a Resource that reads the public CMS API (`CMS_PUBLIC_URL/api/public/<projectId>/<collection>`), so the page shows published items only. Swedish paths are `/<collection>` and English ones `/en/<collection>`; each page has a fixed `?locale=` and page language. The template page is made by the one runtime operation the fork adds, the internal `system.createCmsTemplatePage` (`packages/project-build/src/runtime/cms-template.ts`), so it's one undo step. Re-read `runtime-ui.ts` and `cms-template.ts` on each upstream sync.
+- **Add list to page** and **Create template page** in a collection's items view. Both add a Resource that reads the public CMS API (`CMS_PUBLIC_URL/api/public/<projectId>/<collection>`), so the page shows published items only. Swedish paths are `/<collection>` and English ones `/en/<collection>`; each page has a fixed `?locale=` and page language. The list goes in a grid box ("List", columns of at least 260px) through the internal `system.insertCmsList` (`cms-list.ts`), and the template page through `system.createCmsTemplatePage` (`cms-template.ts`), both in `packages/project-build/src/runtime/`, so each is one undo step. Re-read `runtime-ui.ts`, `cms-list.ts` and `cms-template.ts` on each upstream sync.
 - **Import from Webflow CSV** in collection settings. Items arrive as drafts matched by slug, references are matched by slug, and images are copied into the CMS only from the four Webflow CDN hosts (`apps/builder/app/services/cms/webflow.ts`), through `cms-image-fetch.server.ts`, which pins connections to public addresses. Import one language at a time, and import reference targets (e.g. authors) before the collections that point at them.
   - **Image hosts:** the import view also lists up to 5 extra hosts (pre-filled from the image columns, https only). They go through the same checks: https on 443, public addresses only, pinned connections, redirects re-checked.
 - **Publish all drafts** in a collection's items view, in batches of 50, oldest first. Items with a pending scheduled publish are skipped and listed, so an embargo holds. Items that fail validation are listed with the reason; required fields are checked for the default locale only, as with a single publish.

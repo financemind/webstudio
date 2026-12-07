@@ -595,6 +595,14 @@ export const runtimeOutputSchemas = {
     instanceIds: stringArray,
     warnings: expressionWarnings,
   }),
+  "system.insertCmsList": looseObject({
+    wrapperInstanceId: id,
+    resources: z.array(
+      looseObject({ resourceId: id, dataSourceId: id.optional() })
+    ),
+    instanceIds: stringArray,
+    warnings: expressionWarnings,
+  }),
   "instances.insertComponent": componentInsertResult,
   "instances.insertCollection": insertCollectionResult.extend({
     warnings: expressionWarnings.optional(),

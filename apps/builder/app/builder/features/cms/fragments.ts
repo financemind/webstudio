@@ -265,6 +265,21 @@ export const cardFragment = ({
   ]);
 };
 
+// auto-fill columns of at least 260px; min() keeps one column from overflowing a narrow parent
+const LIST_GRID_STYLE =
+  "display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); column-gap: 24px; row-gap: 24px;";
+
+/** The box Add list puts its Collection in, so cards sit in a responsive grid. */
+export const listGridFragment = () =>
+  buildFragment([
+    {
+      component: "ws:element",
+      tag: "div",
+      label: "List",
+      style: LIST_GRID_STYLE,
+    },
+  ]);
+
 export const templateBodyFragment = ({
   fields,
   base,

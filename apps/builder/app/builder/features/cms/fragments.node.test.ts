@@ -5,6 +5,7 @@ import {
   buildFragment,
   cardFragment,
   collectionProbeFragment,
+  listGridFragment,
   notPlacedFields,
   templateBodyFragment,
 } from "./fragments";
@@ -172,6 +173,25 @@ describe("cardFragment", () => {
     const fragment = cardFragment({ fields, cardFieldIds: [] });
     expect(fragment.instances.some((i) => i.tag === "a")).toBe(false);
     expect(fragment.instances.some((i) => i.tag === "h3")).toBe(true);
+  });
+});
+
+describe("listGridFragment", () => {
+  test("one grid box with responsive columns", () => {
+    const fragment = listGridFragment();
+    expect(webstudioFragment.safeParse(fragment).success).toBe(true);
+    expect(fragment.children).toHaveLength(1);
+    expect(fragment.instances).toEqual([
+      expect.objectContaining({ tag: "div", label: "List", children: [] }),
+    ]);
+    const style = Object.fromEntries(
+      fragment.styles.map((decl) => [decl.property, decl.value])
+    );
+    expect(style.display).toEqual({ type: "keyword", value: "grid" });
+    expect(JSON.stringify(style.gridTemplateColumns)).toContain("auto-fill");
+    expect(JSON.stringify(style.gridTemplateColumns)).toContain("260px");
+    expect(style.columnGap).toMatchObject({ value: 24, unit: "px" });
+    expect(style.rowGap).toMatchObject({ value: 24, unit: "px" });
   });
 });
 

@@ -38,6 +38,7 @@ import {
 import {
   cardFragment,
   collectionProbeFragment,
+  listGridFragment,
   notPlacedFields,
   templateBodyFragment,
   type ImageShape,
@@ -132,9 +133,13 @@ export const AddListView = ({
     const name = dataSourceName(collection, locale, takenNames());
     try {
       const result = executeRuntimeMutation({
-        id: "runtimeUi.integrate",
+        id: "system.insertCmsList",
         input: {
           parentInstanceId: target.parentSelector[0]!,
+          ...(typeof target.position === "number"
+            ? { insertIndex: target.position }
+            : {}),
+          wrapperFragment: listGridFragment(),
           resources: [
             {
               resource: {
@@ -160,19 +165,14 @@ export const AddListView = ({
               exposeAsDataSource: true,
             },
           ],
-          structure: {
-            type: "collection",
-            data: { type: "expression", value: `${name}.data?.docs ?? []` },
-            itemFragment: cardFragment({
-              fields: collection.fields,
-              cardFieldIds: cardIds,
-              linkPath: linkOn ? linkPath : undefined,
-              imageShape,
-              locale,
-            }),
-            insertIndex:
-              typeof target.position === "number" ? target.position : undefined,
-          },
+          data: { type: "expression", value: `${name}.data?.docs ?? []` },
+          itemFragment: cardFragment({
+            fields: collection.fields,
+            cardFieldIds: cardIds,
+            linkPath: linkOn ? linkPath : undefined,
+            imageShape,
+            locale,
+          }),
         },
       });
       if (result === undefined) {

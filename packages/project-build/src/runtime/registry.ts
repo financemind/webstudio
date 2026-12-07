@@ -36,6 +36,7 @@ import * as pageCopy from "./page-copy";
 import * as pages from "./pages";
 import * as projectSettings from "./project-settings";
 import * as props from "./props";
+import * as cmsList from "./cms-list";
 import * as cmsTemplate from "./cms-template";
 import * as runtimeUi from "./runtime-ui";
 import * as projectSearch from "./project-search";
@@ -2520,6 +2521,17 @@ const internalBuilderRuntimeOperations = [
     cmsTemplate.cmsTemplatePageInput,
     ({ state, input, context }) =>
       cmsTemplate.createCmsTemplatePage(state, input, context)
+  ),
+  runtimeOperation(
+    "system.insertCmsList",
+    api("insert-cms-list", "insertCmsList"),
+    // Same namespaces as runtimeUi.integrate, which this op stages after inserting the wrapper.
+    mutationContract({
+      readNamespaces: components.componentInsertReadNamespaces,
+      writeNamespaces: components.componentInsertReadNamespaces,
+    }),
+    cmsList.cmsListInput,
+    ({ state, input, context }) => cmsList.insertCmsList(state, input, context)
   ),
 ] as const satisfies readonly BuilderRuntimeOperation[];
 
