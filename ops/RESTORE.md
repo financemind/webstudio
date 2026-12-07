@@ -23,7 +23,7 @@ The account is shared with FinanceMind. Everything named `financemind-*` belongs
 ## The backup
 
 On Amin's Mac: `~/Documents/Backups/velvic-2026-12-08/velvic-backup-20261208.tar.gz`
-(6.8 MB, sha256 `d04789041afe8fe68ddff8097caae3e135e0c33235fce7d0e69bf1cd99ca9795`), also unpacked next to it. Not in git: it holds secrets and client content. Keep a second copy somewhere safe.
+(6.8 MB, sha256 `d04789041afe8fe68ddff8097caae3e135e0c33235fce7d0e69bf1cd99ca9795`), also unpacked next to it. Not in git: it holds secrets and client content. One copy only, on purpose: if it is lost, rebuild empty (`ops/new-env.sh` instead of the saved env) and redo the Senzime test build.
 
 | File                                     | What                                                                       |
 | ---------------------------------------- | -------------------------------------------------------------------------- |
