@@ -55,12 +55,15 @@ export const ItemsView = ({
   const [failures, setFailures] = useState<{ slug: string; error: string }[]>(
     []
   );
+  const [unpublishedLeft, setUnpublishedLeft] = useState(0);
 
   const publishAll = async () => {
     setConfirming(false);
     setRunning(true);
     setFailures([]);
+    setUnpublishedLeft(0);
     let total = 0;
+    let lastRemaining: number | undefined;
     const failedBySlug = new Map<string, string>();
     while (true) {
       const result = await cmsApi.publishAll(collection.id);
@@ -69,6 +72,7 @@ export const ItemsView = ({
         break;
       }
       total += result.data.published;
+      lastRemaining = result.data.remaining;
       for (const item of result.data.failed) {
         failedBySlug.set(item.slug, item.error);
       }
@@ -79,8 +83,11 @@ export const ItemsView = ({
     setFailures(
       Array.from(failedBySlug, ([slug, message]) => ({ slug, error: message }))
     );
+    setUnpublishedLeft(lastRemaining ?? 0);
     if (total > 0) {
       toast.success(`${total} published`);
+    } else if (lastRemaining === 0 && failedBySlug.size === 0) {
+      toast.info("Nothing to publish");
     }
     setRunning(false);
     setReloadKey((key) => key + 1);
@@ -195,8 +202,13 @@ export const ItemsView = ({
           </Flex>
         </Flex>
       )}
-      {canStructure && failures.length > 0 && (
+      {canStructure && (unpublishedLeft > 0 || failures.length > 0) && (
         <Flex direction="column" gap="1" css={{ padding: "0 8px 8px" }}>
+          {unpublishedLeft > 0 && (
+            <Text color="destructive">
+              {`${unpublishedLeft} still unpublished. Fix the items below and run Publish all again.`}
+            </Text>
+          )}
           {failures.map((item) => (
             <Text key={item.slug} color="destructive">
               {item.slug}: {item.error}
