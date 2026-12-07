@@ -105,7 +105,34 @@ describe("parseImportRequest", () => {
       ok: true,
       locale: "en",
       rows: [{ name: "A", slug: "a", values: { x: "1" } }],
+      imageHosts: [],
     });
+  });
+  test("lowercases and returns image hosts", () => {
+    const result = parseImportRequest({
+      locale: "sv",
+      rows: [{ name: "A", slug: "a", values: {} }],
+      imageHosts: ["WWW.Senzime.com"],
+    });
+    expect(result).toMatchObject({ ok: true, imageHosts: ["www.senzime.com"] });
+  });
+  test.each([
+    [["a.se", "b.se", "c.se", "d.se", "e.se", "f.se"]],
+    [["10.0.0.1"]],
+    [["localhost"]],
+    [["intra.local"]],
+    [["a.b:8443"]],
+    [["https://x.se"]],
+    [[42]],
+    ["a.se"],
+  ])("rejects image hosts %j", (imageHosts) => {
+    const result = parseImportRequest({
+      locale: "sv",
+      rows: [{ name: "A", slug: "a", values: {} }],
+      imageHosts,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toMatch(/^Invalid image host/);
   });
   test.each([
     [{ locale: "de", rows: [] }, "locale"],

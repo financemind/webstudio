@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import {
   checkedLookupWith,
-  fetchWebflowImage,
+  fetchImportImage,
   isPublicAddress,
   type ImageFetchDeps,
 } from "./cms-image-fetch.server";
@@ -105,10 +105,10 @@ describe("checkedLookupWith", () => {
   });
 });
 
-describe("fetchWebflowImage", () => {
+describe("fetchImportImage", () => {
   test("fetches an allowlisted image into a File", async () => {
     const d = deps();
-    const result = await fetchWebflowImage(URL_OK, d);
+    const result = await fetchImportImage(URL_OK, d);
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.file.type).toBe("image/png");
@@ -128,7 +128,7 @@ describe("fetchWebflowImage", () => {
     "not a url",
   ])("refuses %s without fetching", async (url) => {
     const d = deps();
-    expect((await fetchWebflowImage(url, d)).ok).toBe(false);
+    expect((await fetchImportImage(url, d)).ok).toBe(false);
     expect(d.fetch).not.toHaveBeenCalled();
   });
 
@@ -139,7 +139,7 @@ describe("fetchWebflowImage", () => {
         { address: "10.0.0.5" },
       ]),
     });
-    expect(await fetchWebflowImage(URL_OK, d)).toEqual({
+    expect(await fetchImportImage(URL_OK, d)).toEqual({
       ok: false,
       reason: "Image host resolves to a private address",
     });
@@ -163,7 +163,7 @@ describe("fetchWebflowImage", () => {
       );
     expect(
       (
-        await fetchWebflowImage(
+        await fetchImportImage(
           URL_OK,
           deps({ fetch: hop as unknown as typeof fetch })
         )
@@ -177,7 +177,7 @@ describe("fetchWebflowImage", () => {
       })
     );
     expect(
-      await fetchWebflowImage(
+      await fetchImportImage(
         URL_OK,
         deps({ fetch: bad as unknown as typeof fetch })
       )
@@ -190,7 +190,7 @@ describe("fetchWebflowImage", () => {
           new Response(null, { status: 302, headers: { location: URL_OK } })
       );
     expect(
-      await fetchWebflowImage(
+      await fetchImportImage(
         URL_OK,
         deps({ fetch: loop as unknown as typeof fetch })
       )
@@ -206,7 +206,7 @@ describe("fetchWebflowImage", () => {
     );
     expect(
       (
-        await fetchWebflowImage(
+        await fetchImportImage(
           URL_OK,
           deps({ fetch: html as unknown as typeof fetch })
         )
@@ -217,7 +217,7 @@ describe("fetchWebflowImage", () => {
       .fn()
       .mockResolvedValue(new Response("", { status: 404 }));
     expect(
-      await fetchWebflowImage(
+      await fetchImportImage(
         URL_OK,
         deps({ fetch: missing as unknown as typeof fetch })
       )
@@ -230,7 +230,7 @@ describe("fetchWebflowImage", () => {
       })
     );
     expect(
-      await fetchWebflowImage(
+      await fetchImportImage(
         URL_OK,
         deps({ fetch: big as unknown as typeof fetch }),
         { maxBytes: 50, timeoutMs: 1000 }
@@ -241,21 +241,76 @@ describe("fetchWebflowImage", () => {
   test("a timeout or network error is a failed result, not a throw", async () => {
     const boom = vi.fn().mockRejectedValue(new Error("aborted"));
     expect(
-      await fetchWebflowImage(
+      await fetchImportImage(
         URL_OK,
         deps({ fetch: boom as unknown as typeof fetch })
       )
     ).toEqual({ ok: false, reason: "Image download failed" });
   });
+  describe("extra hosts", () => {
+    const EXTRA = "https://www.senzime.com/sites/default/files/img/a.jpg";
+    const REASON =
+      "Only images from Webflow's CDN or the listed hosts are imported";
+
+    test("fetches from a listed host, refuses it when unlisted", async () => {
+      const ok = await fetchImportImage(
+        EXTRA,
+        deps(),
+        undefined,
+        new Set(["www.senzime.com"])
+      );
+      expect(ok.ok).toBe(true);
+      const d = deps();
+      expect(await fetchImportImage(EXTRA, d)).toEqual({
+        ok: false,
+        reason: REASON,
+      });
+      expect(d.fetch).not.toHaveBeenCalled();
+    });
+
+    test("a listed host that resolves privately is still refused", async () => {
+      const d = deps({ lookup: vi.fn(async () => [{ address: "10.0.0.5" }]) });
+      expect(
+        await fetchImportImage(
+          EXTRA,
+          d,
+          undefined,
+          new Set(["www.senzime.com"])
+        )
+      ).toEqual({
+        ok: false,
+        reason: "Image host resolves to a private address",
+      });
+      expect(d.fetch).not.toHaveBeenCalled();
+    });
+
+    test("a redirect from a listed host to an unlisted host is refused", async () => {
+      const hop = vi.fn().mockResolvedValue(
+        new Response(null, {
+          status: 302,
+          headers: { location: "https://other.example.com/b.jpg" },
+        })
+      );
+      expect(
+        await fetchImportImage(
+          EXTRA,
+          deps({ fetch: hop as unknown as typeof fetch }),
+          undefined,
+          new Set(["www.senzime.com"])
+        )
+      ).toEqual({ ok: false, reason: "Redirect to a host that isn't allowed" });
+    });
+  });
+
   test("does not resolve refused urls", async () => {
     const d = deps();
-    await fetchWebflowImage("https://evil.example/a.png", d);
+    await fetchImportImage("https://evil.example/a.png", d);
     expect(d.lookup).not.toHaveBeenCalled();
   });
 
   test("passes the abort signal to fetch", async () => {
     const d = deps();
-    await fetchWebflowImage(URL_OK, d);
+    await fetchImportImage(URL_OK, d);
     const init = (d.fetch as unknown as ReturnType<typeof vi.fn>).mock
       .calls[0]![1];
     expect(init.signal).toBeInstanceOf(AbortSignal);
@@ -280,7 +335,7 @@ describe("fetchWebflowImage", () => {
       })
     );
     expect(
-      await fetchWebflowImage(
+      await fetchImportImage(
         URL_OK,
         deps({ fetch: f as unknown as typeof fetch }),
         { maxBytes: 50, timeoutMs: 1000 }
@@ -301,7 +356,7 @@ describe("fetchWebflowImage", () => {
           headers: { "content-type": "image/png" },
         })
       );
-    const result = await fetchWebflowImage(
+    const result = await fetchImportImage(
       URL_OK,
       deps({ fetch: f as unknown as typeof fetch })
     );
@@ -326,7 +381,7 @@ describe("fetchWebflowImage", () => {
       .mockResolvedValueOnce(ok);
     expect(
       (
-        await fetchWebflowImage(
+        await fetchImportImage(
           URL_OK,
           deps({ fetch: three as unknown as typeof fetch })
         )
@@ -336,7 +391,7 @@ describe("fetchWebflowImage", () => {
 
     const loop = vi.fn().mockImplementation(async () => redirect());
     expect(
-      await fetchWebflowImage(
+      await fetchImportImage(
         URL_OK,
         deps({ fetch: loop as unknown as typeof fetch })
       )
@@ -353,7 +408,7 @@ describe("fetchWebflowImage", () => {
         })
       );
       expect(
-        await fetchWebflowImage(
+        await fetchImportImage(
           URL_OK,
           deps({ fetch: f as unknown as typeof fetch })
         )
@@ -362,7 +417,7 @@ describe("fetchWebflowImage", () => {
   });
 
   test("a malformed percent-encoding falls back to a default name", async () => {
-    const result = await fetchWebflowImage(
+    const result = await fetchImportImage(
       "https://cdn.prod.website-files.com/site/%E0%A4%A.png",
       deps()
     );
@@ -375,7 +430,7 @@ describe("fetchWebflowImage", () => {
       lookup: vi.fn(() => new Promise<Array<{ address: string }>>(() => {})),
     });
     expect(
-      await fetchWebflowImage(URL_OK, d, { maxBytes: 1000, timeoutMs: 20 })
+      await fetchImportImage(URL_OK, d, { maxBytes: 1000, timeoutMs: 20 })
     ).toMatchObject({ ok: false });
     expect(d.fetch).not.toHaveBeenCalled();
   });

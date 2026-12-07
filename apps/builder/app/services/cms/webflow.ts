@@ -17,3 +17,13 @@ export const isWebflowImageUrl = (value: string): boolean => {
     return false;
   }
 };
+
+export const MAX_IMAGE_HOSTS = 5;
+const HOST =
+  /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const REFUSED_SUFFIXES = [".local", ".internal", ".localhost", ".home.arpa"];
+/** A DNS name the user may list as an extra image source (already lowercased). */
+export const isValidImageHost = (host: string): boolean =>
+  HOST.test(host) &&
+  host !== "localhost" &&
+  REFUSED_SUFFIXES.some((s) => host.endsWith(s)) === false;

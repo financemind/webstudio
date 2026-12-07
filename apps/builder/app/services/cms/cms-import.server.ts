@@ -1,3 +1,4 @@
+import { MAX_IMAGE_HOSTS, isValidImageHost } from "./webflow";
 import type { CmsClient } from "./cms-client.server";
 import type { ImageFetchResult } from "./cms-image-fetch.server";
 import {
@@ -51,7 +52,7 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 export const parseImportRequest = (
   body: unknown
 ):
-  | { ok: true; locale: Locale; rows: ImportRow[] }
+  | { ok: true; locale: Locale; rows: ImportRow[]; imageHosts: string[] }
   | { ok: false; message: string } => {
   if (!isObject(body)) return { ok: false, message: "Body must be an object" };
   if (body.locale !== "sv" && body.locale !== "en") {
@@ -94,7 +95,30 @@ export const parseImportRequest = (
       values: values as Record<string, string>,
     });
   }
-  return { ok: true, locale: body.locale, rows: parsed };
+  let imageHosts: string[] = [];
+  if (body.imageHosts !== undefined) {
+    if (
+      !Array.isArray(body.imageHosts) ||
+      body.imageHosts.length > MAX_IMAGE_HOSTS
+    ) {
+      return {
+        ok: false,
+        message: `Invalid image host: at most ${MAX_IMAGE_HOSTS} hosts`,
+      };
+    }
+    for (const raw of body.imageHosts) {
+      const host = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+      if (!isValidImageHost(host)) {
+        return {
+          ok: false,
+          message: `Invalid image host: ${String(raw).slice(0, 100)}`,
+        };
+      }
+      imageHosts.push(host);
+    }
+    imageHosts = [...new Set(imageHosts)];
+  }
+  return { ok: true, locale: body.locale, rows: parsed, imageHosts };
 };
 
 export const convertScalar = (

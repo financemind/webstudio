@@ -140,16 +140,17 @@ const abortable = <T>(promise: Promise<T>, signal: AbortSignal) =>
 const refuseUrl = async (
   url: URL,
   deps: ImageFetchDeps,
-  signal: AbortSignal
+  signal: AbortSignal,
+  allowed: ReadonlySet<string>
 ): Promise<string | undefined> => {
   if (
     url.protocol !== "https:" ||
     (url.port !== "" && url.port !== "443") ||
     url.username !== "" ||
     url.password !== "" ||
-    WEBFLOW_IMAGE_HOSTS.has(url.hostname.toLowerCase()) === false
+    allowed.has(url.hostname.toLowerCase()) === false
   ) {
-    return "Only Webflow CDN images over https are imported";
+    return "Only images from Webflow's CDN or the listed hosts are imported";
   }
   let addresses: Array<{ address: string }>;
   try {
@@ -176,10 +177,11 @@ const fileName = (url: URL, type: string) => {
   return safe || `image.${type.split("/")[1]}`;
 };
 
-export const fetchWebflowImage = async (
+export const fetchImportImage = async (
   input: string,
   deps: ImageFetchDeps = defaultDeps,
-  limits = { maxBytes: 20_000_000, timeoutMs: 20_000 }
+  limits = { maxBytes: 20_000_000, timeoutMs: 20_000 },
+  extraHosts: ReadonlySet<string> = new Set()
 ): Promise<ImageFetchResult> => {
   let url: URL;
   try {
@@ -187,9 +189,10 @@ export const fetchWebflowImage = async (
   } catch {
     return { ok: false, reason: "Not a valid image url" };
   }
+  const allowed = new Set([...WEBFLOW_IMAGE_HOSTS, ...extraHosts]);
   const signal = AbortSignal.timeout(limits.timeoutMs);
   try {
-    const refused = await refuseUrl(url, deps, signal);
+    const refused = await refuseUrl(url, deps, signal, allowed);
     if (refused !== undefined) {
       return { ok: false, reason: refused };
     }
@@ -212,7 +215,7 @@ export const fetchWebflowImage = async (
         } catch {
           return { ok: false, reason: "Redirect to a host that isn't allowed" };
         }
-        if ((await refuseUrl(next, deps, signal)) !== undefined) {
+        if ((await refuseUrl(next, deps, signal, allowed)) !== undefined) {
           return { ok: false, reason: "Redirect to a host that isn't allowed" };
         }
         url = next;

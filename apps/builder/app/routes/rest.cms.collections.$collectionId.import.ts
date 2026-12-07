@@ -2,7 +2,7 @@ import { json, type ActionFunctionArgs } from "@remix-run/server-runtime";
 import { privateNoStoreResponseHeaders } from "~/services/cache-control.server";
 import { guardCms } from "~/services/cms/cms-guard.server";
 import { readJson, requireId } from "~/services/cms/cms-http.server";
-import { fetchWebflowImage } from "~/services/cms/cms-image-fetch.server";
+import { fetchImportImage } from "~/services/cms/cms-image-fetch.server";
 import {
   importRows,
   parseImportRequest,
@@ -32,8 +32,14 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   if (collection.data.archived === true) {
     return fail(400, "Collection is archived");
   }
+  const extraHosts = new Set(parsed.imageHosts);
   const result = await importRows(
-    { client, projectId, fetchImage: (url) => fetchWebflowImage(url) },
+    {
+      client,
+      projectId,
+      fetchImage: (url) =>
+        fetchImportImage(url, undefined, undefined, extraHosts),
+    },
     {
       collection: collection.data as unknown as ImportCollection,
       locale: parsed.locale,

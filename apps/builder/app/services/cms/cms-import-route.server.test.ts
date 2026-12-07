@@ -6,6 +6,9 @@ const request = vi.fn();
 const guardCms = vi.fn();
 vi.mock("~/services/cms/cms-guard.server", () => ({ guardCms }));
 
+const fetchImportImage = vi.fn();
+vi.mock("~/services/cms/cms-image-fetch.server", () => ({ fetchImportImage }));
+
 const { action } =
   await import("~/routes/rest.cms.collections.$collectionId.import");
 
@@ -152,5 +155,39 @@ describe("import route", () => {
       rows: [{ name: "A", slug: "a", values: {} }],
     });
     expect(res.status).toBe(502);
+  });
+
+  test("listed image hosts reach the image fetcher", async () => {
+    const imageCollection = {
+      id: COL,
+      fields: [{ id: "cover", key: "cover", type: "image" }],
+    };
+    request.mockImplementation(
+      async (_p: string, path: string, init: { method?: string } = {}) => {
+        if (path === `/api/cmsCollections/${COL}`) {
+          return { ok: true, status: 200, data: imageCollection };
+        }
+        if (path === "/api/cmsItems" && init.method === undefined) {
+          return { ok: true, status: 200, data: { docs: [] } };
+        }
+        if (path === "/api/cmsItems" && init.method === "POST") {
+          return { ok: true, status: 201, data: { doc: { id: "item-new" } } };
+        }
+        return { ok: false, status: 500, message: "unexpected", errors: [] };
+      }
+    );
+    fetchImportImage.mockResolvedValue({ ok: false, reason: "stub" });
+    const url = "https://www.senzime.com/a.jpg";
+    const res = await call({
+      locale: "sv",
+      imageHosts: ["www.senzime.com"],
+      rows: [{ name: "A", slug: "a", values: { cover: url } }],
+    });
+    expect(res.status).toBe(200);
+    expect(fetchImportImage).toHaveBeenCalledTimes(1);
+    const [calledUrl, , , hosts] = fetchImportImage.mock.calls[0]!;
+    expect(calledUrl).toBe(url);
+    expect(hosts).toBeInstanceOf(Set);
+    expect(hosts.has("www.senzime.com")).toBe(true);
   });
 });
