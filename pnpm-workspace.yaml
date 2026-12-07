@@ -2,3 +2,5 @@ packages:
   - "packages/*"
   - "apps/*"
   - "fixtures/*"
+  # Velvic: sites published from our builder (ops/publish.sh)
+  - "sites/*"

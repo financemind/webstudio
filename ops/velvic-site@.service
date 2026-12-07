@@ -1,0 +1,18 @@
+[Unit]
+Description=Velvic published site %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/webstudio/sites/%i
+EnvironmentFile=/home/ubuntu/webstudio/sites/%i/site.env
+Environment=NODE_ENV=production
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env node node_modules/@react-router/serve/bin.js ./build/server/index.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -65,7 +65,7 @@ aws ec2 create-snapshot --region eu-north-1 --volume-id $(aws ec2 describe-insta
 ## Sync upstream (monthly)
 
 `git fetch upstream && git merge upstream/main`, then `ops/test.sh`, `pnpm dev` locally, push, deploy.
-Our changes to upstream code: `apps/builder/vite.config.ts` (`WEBSTUDIO_SELF_HOSTED`, `WEBSTUDIO_BUILD_DIR`), and two internal operations registered in `packages/project-build/src/runtime/registry.ts` and `output-schemas.ts` (`system.createCmsTemplatePage`, `system.insertCmsList`). Read `apps/builder/backend/lib.sh` for changes: our `ops/` scripts call its functions.
+Our changes to upstream code: `apps/builder/vite.config.ts` (`WEBSTUDIO_SELF_HOSTED`, `WEBSTUDIO_BUILD_DIR`), `pnpm-workspace.yaml` (`sites/*`), and two internal operations registered in `packages/project-build/src/runtime/registry.ts` and `output-schemas.ts` (`system.createCmsTemplatePage`, `system.insertCmsList`). Read `apps/builder/backend/lib.sh` for changes: our `ops/` scripts call its functions.
 
 ## CMS
 
@@ -88,9 +88,19 @@ Not product gaps, found in the Senzime test build:
 - **Fonts:** an upload makes one family per font file's name table, so Medium and SemiBold can become separate families. Prefer a variable font, or one file per family. Setting the font once on Global root covers every page (checked 2026-12-07), so there is no need to set it per page.
 - **Pasted HTML** has no mobile styles; set them in the builder.
 
+## Publish a site
+
+The builder's own Publish button needs Webstudio's cloud and does nothing here. Sites are published from the box instead, one folder per site in `sites/` (a pnpm workspace package, like upstream's `fixtures/`):
+
+- `sites/<site>/` keeps only `package.json`, `site.env` (port and image hosts, no secrets) and `.template/` (points the runtime packages at this repo, `workspace:*`). The exported project, generated app and build are git-ignored.
+- Each site runs as `velvic-site@<site>` (`ops/velvic-site@.service`, react-router-serve on 127.0.0.1) behind Caddy at `https://<site>.13-63-226-149.sslip.io`, with `X-Robots-Tag: noindex, nofollow`. CMS lists and template pages read the public CMS API on each request, so publishing in the CMS shows up without a rebuild.
+- **New site** (once): add `sites/<site>/` with those three files, run `pnpm install` and commit the lockfile, deploy. Then on the box, in `sites/<site>`, run `node ../../packages/cli/local.js link --link '<share link>'` with a **view-only** share link from the builder's Share dialog (the token lands in `~/.config/webstudio-nodejs/`, never in git; revoke it in Share). Last, `ops/site-setup.sh <site>` installs the unit and the Caddy host.
+- **Publish** after changes in the builder: `cd ~/webstudio && ops/publish.sh <site>` through SSM (a few minutes). It exports the saved project, generates and builds the site, restarts the service and prints `Published <site>`. The site is down for a few seconds during the restart.
+- Root `pnpm build` and `pnpm -r typecheck` now include `sites/*`; our scripts don't use them.
+
 ## Not set up on purpose
 
-Publishing, CI, S3, email, offsite backups (only the local dumps above and EBS snapshots), client access. Client access would need OAuth with an allowlist and publishing this fork's source (AGPL §13).
+CI, S3, email, offsite backups (only the local dumps above and EBS snapshots), client access. Client access would need OAuth with an allowlist and publishing this fork's source (AGPL §13).
 
 ## Commit quirk
 

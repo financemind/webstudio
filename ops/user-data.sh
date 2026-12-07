@@ -46,6 +46,9 @@ https://*.__IPDASH__.sslip.io {
 	reverse_proxy 127.0.0.1:3000
 }
 
+# Published sites (ops/site-setup.sh writes one file per site).
+import /etc/caddy/sites/*.caddy
+
 # Only project names may get a certificate.
 http://127.0.0.1:5555 {
 	bind 127.0.0.1
@@ -54,6 +57,7 @@ http://127.0.0.1:5555 {
 	respond 404
 }
 EOF
+mkdir -p /etc/caddy/sites
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 systemctl enable caddy
 systemctl restart caddy
