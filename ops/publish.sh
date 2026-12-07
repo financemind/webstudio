@@ -17,7 +17,13 @@ node "$cli" sync
 node "$cli" build --template docker --template .template
 # The CLI rewrites package.json and .gitignore; keep the committed versions so
 # git pull stays clean. Warn when the generated package.json would differ.
-if ! git -C "$OPS_ROOT" diff --quiet -- "sites/$site/package.json"; then
+# Compared as JSON: the committed file is formatted by the pre-commit hook.
+if ! git -C "$OPS_ROOT" show "HEAD:sites/$site/package.json" | node -e '
+  const fs = require("node:fs");
+  const committed = JSON.stringify(JSON.parse(fs.readFileSync(0, "utf8")));
+  const generated = JSON.stringify(JSON.parse(fs.readFileSync(process.argv[1], "utf8")));
+  process.exit(committed === generated ? 0 : 1);
+' "$dir/package.json"; then
   echo "Warning: the CLI generated a different sites/$site/package.json; commit it from a local publish." >&2
 fi
 git -C "$OPS_ROOT" checkout -- "sites/$site"
