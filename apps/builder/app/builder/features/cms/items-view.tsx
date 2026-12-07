@@ -56,16 +56,20 @@ export const ItemsView = ({
     []
   );
   const [unpublishedLeft, setUnpublishedLeft] = useState(0);
+  const [skipped, setSkipped] = useState<{ slug: string; at: string }[]>([]);
 
   const publishAll = async () => {
     setConfirming(false);
     setRunning(true);
     setFailures([]);
     setUnpublishedLeft(0);
+    setSkipped([]);
     let total = 0;
     let lastRemaining: number | undefined;
     const failedBySlug = new Map<string, string>();
-    while (true) {
+    const skippedBySlug = new Map<string, string>();
+    // Safety cap: each round publishes up to 50 drafts.
+    for (let round = 0; round < 200; round += 1) {
       const result = await cmsApi.publishAll(collection.id);
       if (result.ok === false) {
         toast.error(result.error.message);
@@ -76,6 +80,9 @@ export const ItemsView = ({
       for (const item of result.data.failed) {
         failedBySlug.set(item.slug, item.error);
       }
+      for (const item of result.data.skipped ?? []) {
+        skippedBySlug.set(item.slug, item.at);
+      }
       if (result.data.remaining === 0 || result.data.published === 0) {
         break;
       }
@@ -83,10 +90,15 @@ export const ItemsView = ({
     setFailures(
       Array.from(failedBySlug, ([slug, message]) => ({ slug, error: message }))
     );
-    setUnpublishedLeft(lastRemaining ?? 0);
+    setSkipped(Array.from(skippedBySlug, ([slug, at]) => ({ slug, at })));
+    setUnpublishedLeft(Math.max(0, (lastRemaining ?? 0) - skippedBySlug.size));
     if (total > 0) {
       toast.success(`${total} published`);
-    } else if (lastRemaining === 0 && failedBySlug.size === 0) {
+    } else if (
+      lastRemaining === 0 &&
+      failedBySlug.size === 0 &&
+      skippedBySlug.size === 0
+    ) {
       toast.info("Nothing to publish");
     }
     setRunning(false);
@@ -184,8 +196,7 @@ export const ItemsView = ({
       {canStructure && confirming && (
         <Flex direction="column" gap="2" css={{ padding: "0 8px 8px" }}>
           <Text>
-            Publish every item that has a draft in {collection.name}? This makes
-            them live.
+            {`Publish every item that has a draft in ${collection.name}? This makes them live. Items scheduled for later are skipped.`}
           </Text>
           <Flex gap="2">
             <Button type="button" disabled={running} onClick={publishAll}>
@@ -202,20 +213,26 @@ export const ItemsView = ({
           </Flex>
         </Flex>
       )}
-      {canStructure && (unpublishedLeft > 0 || failures.length > 0) && (
-        <Flex direction="column" gap="1" css={{ padding: "0 8px 8px" }}>
-          {unpublishedLeft > 0 && (
-            <Text color="destructive">
-              {`${unpublishedLeft} still unpublished. Fix the items below and run Publish all again.`}
-            </Text>
-          )}
-          {failures.map((item) => (
-            <Text key={item.slug} color="destructive">
-              {item.slug}: {item.error}
-            </Text>
-          ))}
-        </Flex>
-      )}
+      {canStructure &&
+        (unpublishedLeft > 0 || failures.length > 0 || skipped.length > 0) && (
+          <Flex direction="column" gap="1" css={{ padding: "0 8px 8px" }}>
+            {unpublishedLeft > 0 && (
+              <Text color="destructive">
+                {`${unpublishedLeft} still unpublished`}
+              </Text>
+            )}
+            {skipped.map((item) => (
+              <Text key={`skipped-${item.slug}`} color="subtle">
+                {`${item.slug}: scheduled for ${item.at}`}
+              </Text>
+            ))}
+            {failures.map((item) => (
+              <Text key={item.slug} color="destructive">
+                {item.slug}: {item.error}
+              </Text>
+            ))}
+          </Flex>
+        )}
       <Separator />
       <ScrollArea>
         <Flex direction="column">

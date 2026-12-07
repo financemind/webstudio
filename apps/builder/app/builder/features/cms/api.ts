@@ -168,6 +168,7 @@ export const cmsApi = {
     call<{
       published: number;
       failed: { slug: string; error: string }[];
+      skipped: { slug: string; at: string }[];
       remaining: number;
     }>(`/rest/cms/collections/${e(id)}/publish-all`, send("POST")),
   uploadMedia: (file: File, alt: string) => {

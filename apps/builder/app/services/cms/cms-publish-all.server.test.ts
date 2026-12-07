@@ -63,18 +63,21 @@ describe("publish-all route", () => {
       async (_p: string, _path: string, init: any = {}) =>
         init.method === "PATCH"
           ? ok({ doc: {} })
-          : ok({
-              docs: [
-                { id: "i1", slug: "a" },
-                { id: "i2", slug: "b" },
-              ],
-              totalDocs: 2,
-            })
+          : _path.endsWith("/schedule")
+            ? ok({ docs: [] })
+            : ok({
+                docs: [
+                  { id: "i1", slug: "a" },
+                  { id: "i2", slug: "b" },
+                ],
+                totalDocs: 2,
+              })
     );
     const res = await call();
     expect(await res.json()).toEqual({
       published: 2,
       failed: [],
+      skipped: [],
       remaining: 0,
     });
     const list = request.mock.calls.find(
@@ -112,6 +115,9 @@ describe("publish-all route", () => {
               }
             : ok({ doc: {} });
         }
+        if (path.endsWith("/schedule")) {
+          return ok({ docs: [] });
+        }
         return ok({ docs, totalDocs: 120 });
       }
     );
@@ -119,8 +125,71 @@ describe("publish-all route", () => {
     expect(await res.json()).toEqual({
       published: 49,
       failed: [{ slug: "s3", error: "summary: Required" }],
+      skipped: [],
       remaining: 71,
     });
+  });
+
+  const withSchedule = (schedule: (itemId: string) => unknown) =>
+    request.mockImplementation(
+      async (_p: string, path: string, init: any = {}) => {
+        if (init.method === "PATCH") {
+          return ok({ doc: {} });
+        }
+        const match = /\/api\/cms\/items\/(.+)\/schedule$/.exec(path);
+        if (match) {
+          return schedule(match[1]!);
+        }
+        return ok({
+          docs: [
+            { id: "i1", slug: "a" },
+            { id: "i2", slug: "b" },
+          ],
+          totalDocs: 2,
+        });
+      }
+    );
+
+  test("skips items with a pending scheduled publish", async () => {
+    withSchedule((itemId) =>
+      ok({
+        docs:
+          itemId === "i1"
+            ? [
+                {
+                  id: "j1",
+                  type: "publish",
+                  at: "2026-12-20T09:00:00.000Z",
+                  failed: false,
+                },
+              ]
+            : [],
+      })
+    );
+    const res = await call();
+    expect(await res.json()).toEqual({
+      published: 1,
+      failed: [],
+      skipped: [{ slug: "a", at: "2026-12-20T09:00:00.000Z" }],
+      remaining: 1,
+    });
+    expect(patches()).toHaveLength(1);
+    expect(patches()[0]![1]).toBe("/api/cmsItems/i2");
+  });
+
+  test("a failed schedule check fails the item and does not publish it", async () => {
+    withSchedule((itemId) =>
+      itemId === "i1"
+        ? { ok: false, status: 500, message: "boom", errors: [] }
+        : ok({ docs: [] })
+    );
+    const body = (await (await call()).json()) as any;
+    expect(body.published).toBe(1);
+    expect(body.failed).toHaveLength(1);
+    expect(body.failed[0].slug).toBe("a");
+    expect(body.failed[0].error).toContain("Could not check the schedule");
+    expect(patches()).toHaveLength(1);
+    expect(patches()[0]![1]).toBe("/api/cmsItems/i2");
   });
 
   test("502 when the list call fails", async () => {
