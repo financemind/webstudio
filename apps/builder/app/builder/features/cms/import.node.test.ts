@@ -6,8 +6,10 @@ import {
   batchRows,
   columnIndex,
   defaultLocalized,
+  detectImageHosts,
   distinctValues,
   inferType,
+  parseImageHosts,
   planColumns,
   planProblems,
   rowsForImport,
@@ -273,5 +275,69 @@ describe("unique slugs and reference-aware batches", () => {
     expect(batchRows(rows, 25, 1_800_000, refs).map((b) => b.length)).toEqual([
       3,
     ]);
+  });
+});
+
+describe("image hosts", () => {
+  const table = {
+    header: ["Name", "Photo", "Link"],
+    rows: [
+      [
+        "A",
+        "https://www.senzime.com/a.jpg; https://x.se/b.jpg",
+        "https://l.se/p",
+      ],
+      ["B", "https://cdn.prod.website-files.com/c.png", "https://m.se/p"],
+      ["C", "https://www.senzime.com/d.jpg", ""],
+    ],
+  };
+  const plans: ColumnPlan[] = [
+    {
+      index: 1,
+      column: "Photo",
+      sample: "",
+      action: "new",
+      type: "image",
+      localized: false,
+    },
+    {
+      index: 2,
+      column: "Link",
+      sample: "",
+      action: "new",
+      type: "link",
+      localized: false,
+    },
+  ];
+  test("detectImageHosts uses first URL of image columns, skips Webflow", () => {
+    expect(detectImageHosts(table, plans, [])).toEqual(["www.senzime.com"]);
+  });
+  test("detectImageHosts reads existing image fields", () => {
+    const existing: ColumnPlan[] = [
+      {
+        index: 1,
+        column: "Photo",
+        sample: "",
+        action: "existing",
+        fieldId: "f1",
+      },
+    ];
+    const fields = [{ id: "f1", type: "image" }] as never;
+    expect(detectImageHosts(table, existing, fields)).toEqual([
+      "www.senzime.com",
+    ]);
+  });
+  test("parseImageHosts", () => {
+    expect(parseImageHosts("www.senzime.com, media.example.se")).toEqual({
+      ok: true,
+      hosts: ["www.senzime.com", "media.example.se"],
+    });
+    expect(parseImageHosts("")).toEqual({ ok: true, hosts: [] });
+    expect(parseImageHosts("localhost")).toEqual({
+      ok: false,
+      message: "Invalid image host: localhost",
+    });
+    const six = parseImageHosts("a.se b.se c.se d.se e.se f.se");
+    expect(six.ok === false && six.message).toContain("at most 5");
   });
 });

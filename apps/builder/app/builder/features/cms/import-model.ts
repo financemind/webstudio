@@ -1,3 +1,8 @@
+import {
+  MAX_IMAGE_HOSTS,
+  WEBFLOW_IMAGE_HOSTS,
+  isValidImageHost,
+} from "~/services/cms/webflow";
 import type { CsvTable } from "./csv";
 import { newField, slugify, visibleFields } from "./model";
 import {
@@ -306,4 +311,61 @@ export const batchRows = (
     batches.push(current);
   }
   return batches;
+};
+
+export const detectImageHosts = (
+  table: CsvTable,
+  plans: ColumnPlan[],
+  fields: FieldDefinition[]
+): string[] => {
+  const hosts: string[] = [];
+  for (const plan of plans) {
+    const isImage =
+      plan.action === "new"
+        ? plan.type === "image"
+        : plan.action === "existing" &&
+          fields.find((f) => f.id === plan.fieldId)?.type === "image";
+    if (!isImage) continue;
+    for (const row of table.rows) {
+      const first = (row[plan.index] ?? "").split(";")[0]!.trim();
+      let host: string;
+      try {
+        host = new URL(first).hostname.toLowerCase();
+      } catch {
+        continue;
+      }
+      if (
+        !WEBFLOW_IMAGE_HOSTS.has(host) &&
+        isValidImageHost(host) &&
+        !hosts.includes(host)
+      ) {
+        hosts.push(host);
+      }
+    }
+  }
+  return hosts.slice(0, MAX_IMAGE_HOSTS);
+};
+
+export const parseImageHosts = (
+  text: string
+): { ok: true; hosts: string[] } | { ok: false; message: string } => {
+  const hosts = [
+    ...new Set(
+      text
+        .split(/[\s,]+/)
+        .map((h) => h.trim().toLowerCase())
+        .filter((h) => h !== "")
+    ),
+  ];
+  if (hosts.length > MAX_IMAGE_HOSTS) {
+    return {
+      ok: false,
+      message: `List at most ${MAX_IMAGE_HOSTS} image hosts`,
+    };
+  }
+  const bad = hosts.find((h) => !isValidImageHost(h));
+  if (bad !== undefined) {
+    return { ok: false, message: `Invalid image host: ${bad}` };
+  }
+  return { ok: true, hosts };
 };

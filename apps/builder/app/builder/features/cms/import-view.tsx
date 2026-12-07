@@ -3,6 +3,7 @@ import {
   Button,
   Checkbox,
   Flex,
+  InputField,
   Label,
   ScrollArea,
   Select,
@@ -16,7 +17,9 @@ import {
   batchRows,
   columnIndex,
   defaultLocalized,
+  detectImageHosts,
   distinctValues,
+  parseImageHosts,
   planColumns,
   planProblems,
   referenceTokens,
@@ -67,6 +70,7 @@ export const ImportView = ({
   const [table, setTable] = useState<CsvTable>();
   const [plans, setPlans] = useState<ColumnPlan[]>([]);
   const [locale, setLocale] = useState<Locale>("sv");
+  const [imageHosts, setImageHosts] = useState("");
   const [error, setError] = useState<string>();
   const [progress, setProgress] = useState<Progress>();
   const [running, setRunning] = useState(false);
@@ -107,7 +111,11 @@ export const ImportView = ({
         return;
       }
       setTable(parsed);
-      setPlans(planColumns(parsed, collection));
+      const planned = planColumns(parsed, collection);
+      setPlans(planned);
+      setImageHosts(
+        detectImageHosts(parsed, planned, collection.fields).join(", ")
+      );
     } catch (thrown) {
       fail(
         thrown instanceof CsvError ? thrown.message : "Could not read the file"
@@ -154,11 +162,18 @@ export const ImportView = ({
       for (const [i, r] of table.rows.entries()) {
         if (referenceTokens(r[plan.index]) > MAX_REFERENCE_TOKENS) {
           setError(
-            `Row ${i + 2}, column "${plan.column}": more than ${MAX_REFERENCE_TOKENS} references in one cell.`
+            `Row ${i + 2}, column "${
+              plan.column
+            }": more than ${MAX_REFERENCE_TOKENS} references in one cell.`
           );
           return;
         }
       }
+    }
+    const hosts = parseImageHosts(imageHosts);
+    if (hosts.ok === false) {
+      setError(hosts.message);
+      return;
     }
     setError(undefined);
     setRunning(true);
@@ -228,6 +243,7 @@ export const ImportView = ({
       }
       const result = await cmsApi.importRows(collection.id, {
         locale,
+        imageHosts: hosts.hosts,
         rows: batch,
       });
       if (result.ok === false) {
@@ -289,6 +305,18 @@ export const ImportView = ({
                   value={locale}
                   disabled={running}
                   onChange={setLocale}
+                />
+              </Flex>
+              <Flex direction="column" gap="1">
+                <Label htmlFor="import-image-hosts">
+                  Image hosts (besides Webflow)
+                </Label>
+                <InputField
+                  id="import-image-hosts"
+                  placeholder="www.example.com"
+                  value={imageHosts}
+                  disabled={running}
+                  onChange={(event) => setImageHosts(event.target.value)}
                 />
               </Flex>
               <Text>{table.rows.length} rows. Columns:</Text>

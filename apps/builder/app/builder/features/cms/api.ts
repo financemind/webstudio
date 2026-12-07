@@ -151,6 +151,7 @@ export const cmsApi = {
     collectionId: string,
     body: {
       locale: Locale;
+      imageHosts?: string[];
       rows: { name: string; slug: string; values: Record<string, string> }[];
     }
   ) =>
