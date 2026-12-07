@@ -137,8 +137,10 @@ export const ItemsView = ({
   }, [collection.id, locale, page, debounced, refreshKey, reloadKey]);
 
   return (
+    // Header rows keep their height (flexShrink: 0); only the item list below scrolls.
+    // Without it a short panel squeezes the wrapped button row and the list covers its last button.
     <Flex direction="column" css={{ minHeight: 0, flexGrow: 1 }}>
-      <Flex gap="2" align="center" css={{ padding: 8 }}>
+      <Flex gap="2" align="center" css={{ padding: 8, flexShrink: 0 }}>
         <Button type="button" color="ghost" onClick={onBack}>
           Back
         </Button>
@@ -151,7 +153,7 @@ export const ItemsView = ({
           </IconButton>
         )}
       </Flex>
-      <Flex gap="2" css={{ padding: "0 8px 8px" }}>
+      <Flex gap="2" css={{ padding: "0 8px 8px", flexShrink: 0 }}>
         <InputField
           placeholder="Search"
           value={search}
@@ -165,7 +167,7 @@ export const ItemsView = ({
         />
       </Flex>
       {(canEdit || canStructure) && (
-        <Flex gap="2" wrap="wrap" css={{ padding: "0 8px 8px" }}>
+        <Flex gap="2" wrap="wrap" css={{ padding: "0 8px 8px", flexShrink: 0 }}>
           {canEdit && (
             <Button type="button" onClick={onNew}>
               New item
@@ -194,7 +196,11 @@ export const ItemsView = ({
         </Flex>
       )}
       {canStructure && confirming && (
-        <Flex direction="column" gap="2" css={{ padding: "0 8px 8px" }}>
+        <Flex
+          direction="column"
+          gap="2"
+          css={{ padding: "0 8px 8px", flexShrink: 0 }}
+        >
           <Text>
             {`Publish every item that has a draft in ${collection.name}? This makes them live. Items scheduled for later are skipped.`}
           </Text>
@@ -215,7 +221,11 @@ export const ItemsView = ({
       )}
       {canStructure &&
         (unpublishedLeft > 0 || failures.length > 0 || skipped.length > 0) && (
-          <Flex direction="column" gap="1" css={{ padding: "0 8px 8px" }}>
+          <Flex
+            direction="column"
+            gap="1"
+            css={{ padding: "0 8px 8px", flexShrink: 0 }}
+          >
             {unpublishedLeft > 0 && (
               <Text color="destructive">
                 {`${unpublishedLeft} still unpublished`}
