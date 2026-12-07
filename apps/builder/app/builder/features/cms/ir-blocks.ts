@@ -58,14 +58,14 @@ const shown = (key: string) =>
   `(${read(read(item, "_formatted"), key)} ?? ${read(item, key)} ?? "")`;
 
 const TABLE_STYLE = "display: block; overflow-x: auto; width: 100%;";
-// minmax(0, …) lets long values (e.g. FI's longest role names) wrap instead of widening their column
+// minmax(0, …) keeps columns fixed; break-word wraps only a word too long for its column (e.g. FI's longest role names)
 const gridColumns = (columns: string) =>
   columns
     .split(" ")
     .map((fr) => `minmax(0, ${fr})`)
     .join(" ");
 const rowStyle = (columns: string) =>
-  `display: grid; grid-template-columns: ${gridColumns(columns)}; column-gap: 16px; overflow-wrap: anywhere; min-width: 640px; padding-top: 10px; padding-bottom: 10px; border-bottom: 1px solid #e5e5e5;`;
+  `display: grid; grid-template-columns: ${gridColumns(columns)}; column-gap: 16px; overflow-wrap: break-word; min-width: 640px; padding-top: 10px; padding-bottom: 10px; border-bottom: 1px solid #e5e5e5;`;
 const HEAD_STYLE = "font-weight: 600;";
 
 const cell = (label: string, content: FragmentNode["children"]) => ({
