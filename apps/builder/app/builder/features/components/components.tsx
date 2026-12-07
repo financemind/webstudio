@@ -1,5 +1,5 @@
 import { insertWebstudioComponentAt } from "~/shared/instance-utils/insert";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { matchSorter } from "match-sorter";
 import { computed } from "nanostores";
 import { useStore } from "@nanostores/react";
@@ -22,6 +22,7 @@ import {
   useSearchFieldKeys,
   findNextListItemIndex,
   Text,
+  toast,
   Box,
   PanelTitle,
 } from "@webstudio-is/design-system";
@@ -38,6 +39,7 @@ import {
   InstanceIcon,
 } from "~/builder/shared/instance-label";
 import { titleCase } from "title-case";
+import { $irBlocks, insertIrBlock, loadIrBlocks } from "../cms/ir-insert";
 
 type Meta = BuilderComponentPanelItem;
 
@@ -169,6 +171,26 @@ export const ComponentsPanel = ({
     search: searchFieldProps.value,
   });
 
+  // Velvic: the Investors group (CMS-backed IR blocks), shown when the project has IR collections.
+  // Click inserts at the selection; dragging these onto the canvas is not supported.
+  useEffect(() => {
+    loadIrBlocks();
+  }, []);
+  const irBlocks = useStore($irBlocks);
+  const shownIrBlocks =
+    searchFieldProps.value.length > 0
+      ? matchSorter(irBlocks, searchFieldProps.value, { keys: ["label"] })
+      : irBlocks;
+  const handleIrInsert = (entry: (typeof irBlocks)[number]) => {
+    const error = insertIrBlock(entry);
+    if (error !== undefined) {
+      toast.error(error);
+      return;
+    }
+    toast.success(`Added ${entry.label}`);
+    onClose();
+  };
+
   return (
     <>
       <PanelTitle>Components</PanelTitle>
@@ -240,6 +262,41 @@ export const ComponentsPanel = ({
             </List>
           </CollapsibleSection>
         ))}
+        {shownIrBlocks.length > 0 && (
+          <CollapsibleSection label="Investors" fullWidth>
+            <List asChild>
+              <Flex
+                gap="1"
+                wrap="wrap"
+                css={{
+                  paddingInline: theme.panel.paddingInline,
+                  overflow: "auto",
+                }}
+              >
+                {shownIrBlocks.map((entry, index) => (
+                  <ListItem
+                    asChild
+                    index={index}
+                    key={entry.id}
+                    onSelect={() => handleIrInsert(entry)}
+                  >
+                    <ComponentCard
+                      css={{ width: 69 }}
+                      label={entry.label}
+                      description={entry.description}
+                      icon={
+                        <InstanceIcon
+                          size="auto"
+                          instance={{ component: "ws:collection" }}
+                        />
+                      }
+                    />
+                  </ListItem>
+                ))}
+              </Flex>
+            </List>
+          </CollapsibleSection>
+        )}
       </ScrollArea>
     </>
   );

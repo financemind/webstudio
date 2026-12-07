@@ -65,7 +65,7 @@ aws ec2 create-snapshot --region eu-north-1 --volume-id $(aws ec2 describe-insta
 ## Sync upstream (monthly)
 
 `git fetch upstream && git merge upstream/main`, then `ops/test.sh`, `pnpm dev` locally, push, deploy.
-Our changes to upstream code: `apps/builder/vite.config.ts` (`WEBSTUDIO_SELF_HOSTED`, `WEBSTUDIO_BUILD_DIR`), `pnpm-workspace.yaml` (`sites/*`), and two internal operations registered in `packages/project-build/src/runtime/registry.ts` and `output-schemas.ts` (`system.createCmsTemplatePage`, `system.insertCmsList`). Read `apps/builder/backend/lib.sh` for changes: our `ops/` scripts call its functions.
+Our changes to upstream code: `apps/builder/vite.config.ts` (`WEBSTUDIO_SELF_HOSTED`, `WEBSTUDIO_BUILD_DIR`), `pnpm-workspace.yaml` (`sites/*`), two internal operations registered in `packages/project-build/src/runtime/registry.ts` and `output-schemas.ts` (`system.createCmsTemplatePage`, `system.insertCmsList`), and the Investors group in `apps/builder/app/builder/features/components/components.tsx`. Read `apps/builder/backend/lib.sh` for changes: our `ops/` scripts call its functions.
 
 ## CMS
 
@@ -81,6 +81,8 @@ Build and higher also get:
 - **Publish all drafts** in a collection's items view, in batches of 50, oldest first. Items with a pending scheduled publish are skipped and listed, so an embargo holds. Items that fail validation are listed with the reason; required fields are checked for the default locale only, as with a single publish.
 - **Lists** (Add list): the order defaults to the first date field, newest first ("Recently added" and "First added" are the CMS creation times). A list can filter on one option or switch field (`where[<key>]=<value>`) and show only upcoming dates (`where[<key>][gte]=today`, Stockholm date). Cards offer an image shape (wide 16:9, square, portrait 4:5) and link text in the page language ("Läs mer" / "Read more").
 - **Dates** come pre-formatted from the CMS per locale (`_formatted.<key>`, e.g. "1 december 2026"); cards and template pages fall back to the raw value.
+
+- **Investors blocks** (Components panel, group "Investors"): shown when the project's CMS has the IR collections (velvic-cms `irSettings`, see its `ops/README.md`). Insider transactions, Share facts, Largest shareholders and Financial calendar each insert on click, at the selection, in the page's language, through `system.insertCmsList` (`ir-blocks.ts`, `ir-insert.ts`). Dragging them onto the canvas is not supported. Collections the IR jobs fill (`source` `fi-insider`, `mfn-shares`) are read-only in the CMS panel ("Synced from FI/MFN"); velvic-cms refuses edits too.
 
 Not product gaps, found in the Senzime test build:
 

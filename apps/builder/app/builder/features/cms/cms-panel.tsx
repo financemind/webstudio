@@ -16,6 +16,7 @@ import { AddListView, TemplatePageView } from "./bind-views";
 import { ImportView } from "./import-view";
 import { ItemsView } from "./items-view";
 import { canEditItems, canEditStructure } from "./model";
+import { syncedFrom } from "./ir-blocks";
 import type { CmsCollection, Locale } from "./types";
 
 type View =
@@ -108,8 +109,9 @@ export const CmsPanel = (_props: { onClose: () => void }) => {
         collection={current}
         locale={locale}
         onLocaleChange={setLocale}
-        canEdit={canEditItems(permit)}
+        canEdit={canEditItems(permit) && syncedFrom(current) === undefined}
         canStructure={canEditStructure(permit)}
+        syncedFrom={syncedFrom(current)}
         refreshKey={refreshKey}
         onBack={toCollections}
         onOpen={(itemId) =>
@@ -143,7 +145,7 @@ export const CmsPanel = (_props: { onClose: () => void }) => {
         itemId={view.itemId}
         locale={locale}
         onLocaleChange={setLocale}
-        permit={permit}
+        permit={syncedFrom(current) === undefined ? permit : "view"}
         collections={collections}
         publicUrl={publicUrl}
         onSaved={(itemId) =>
@@ -185,7 +187,11 @@ export const CmsPanel = (_props: { onClose: () => void }) => {
         }}
       />
     );
-  } else if (view.view === "settings" && canEditStructure(permit)) {
+  } else if (
+    view.view === "settings" &&
+    canEditStructure(permit) &&
+    syncedFrom(current) === undefined
+  ) {
     body = (
       <CollectionSettings
         collection={current}

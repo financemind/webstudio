@@ -21,6 +21,8 @@ type Props = {
   onLocaleChange: (locale: Locale) => void;
   canEdit: boolean;
   canStructure: boolean;
+  // "FI" or "MFN" when the IR jobs fill this collection: read-only here
+  syncedFrom?: string;
   refreshKey: number;
   onBack: () => void;
   onOpen: (itemId: string) => void;
@@ -36,6 +38,7 @@ export const ItemsView = ({
   onLocaleChange,
   canEdit,
   canStructure,
+  syncedFrom,
   refreshKey,
   onBack,
   onOpen,
@@ -147,7 +150,7 @@ export const ItemsView = ({
         <Text variant="labels" truncate css={{ flexGrow: 1 }}>
           {collection.name}
         </Text>
-        {canStructure && (
+        {canStructure && syncedFrom === undefined && (
           <IconButton aria-label="Collection settings" onClick={onSettings}>
             <GearIcon />
           </IconButton>
@@ -166,6 +169,11 @@ export const ItemsView = ({
           onChange={onLocaleChange}
         />
       </Flex>
+      {syncedFrom !== undefined && (
+        <Text color="subtle" css={{ padding: "0 8px 8px", flexShrink: 0 }}>
+          {`Synced from ${syncedFrom}. Read-only: the items update by themselves.`}
+        </Text>
+      )}
       {(canEdit || canStructure) && (
         <Flex gap="2" wrap="wrap" css={{ padding: "0 8px 8px", flexShrink: 0 }}>
           {canEdit && (
@@ -183,7 +191,7 @@ export const ItemsView = ({
               Create template page
             </Button>
           )}
-          {canStructure && (
+          {canStructure && syncedFrom === undefined && (
             <Button
               type="button"
               color="neutral"

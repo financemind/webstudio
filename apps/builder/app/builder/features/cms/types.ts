@@ -34,6 +34,8 @@ export type CmsCollection = {
   itemNameSingular?: string;
   fields: FieldDefinition[];
   archived?: boolean;
+  // set by velvic-cms for collections the IR services fill: fi-insider, mfn-shares, ir-owners
+  source?: string;
 };
 
 export type CmsItem = {
