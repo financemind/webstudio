@@ -65,7 +65,7 @@ const gridColumns = (columns: string) =>
     .map((fr) => `minmax(0, ${fr})`)
     .join(" ");
 const rowStyle = (columns: string) =>
-  `display: grid; grid-template-columns: ${gridColumns(columns)}; column-gap: 16px; overflow-wrap: break-word; min-width: 640px; padding-top: 10px; padding-bottom: 10px; border-bottom: 1px solid #e5e5e5;`;
+  `display: grid; grid-template-columns: ${gridColumns(columns)}; column-gap: 16px; overflow-wrap: break-word; min-width: 760px; padding-top: 10px; padding-bottom: 10px; border-bottom: 1px solid #e5e5e5;`;
 const HEAD_STYLE = "font-weight: 600;";
 
 const cell = (label: string, content: FragmentNode["children"]) => ({
@@ -98,7 +98,8 @@ export type IrBlock = {
   searchParams: Array<{ name: string; value: string }>;
 };
 
-const INSIDER_COLUMNS = "1fr 1.4fr 1.4fr 1fr 1fr 1fr";
+// the date column fits "September 30," on one line at the minimum table width
+const INSIDER_COLUMNS = "1.2fr 1.4fr 1.4fr 1fr 1fr 1fr";
 const OWNERS_COLUMNS = "2fr 1fr 1fr 1fr";
 
 export const insiderBlock = (
