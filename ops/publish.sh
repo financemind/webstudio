@@ -29,7 +29,8 @@ fi
 git -C "$OPS_ROOT" checkout -- "sites/$site"
 
 cd "$OPS_ROOT"
-pnpm --filter="./sites/$site^..." build
+# Braces are needed for a path selector with ^... (all workspace dependencies).
+pnpm --filter="{./sites/$site}^..." build
 pnpm --filter="./sites/$site" build
 sudo systemctl restart "velvic-site@$site"
 
