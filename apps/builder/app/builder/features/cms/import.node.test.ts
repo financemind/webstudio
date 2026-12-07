@@ -312,6 +312,27 @@ describe("image hosts", () => {
   test("detectImageHosts uses first URL of image columns, skips Webflow", () => {
     expect(detectImageHosts(table, plans, [])).toEqual(["www.senzime.com"]);
   });
+  test("detectImageHosts ignores http URLs", () => {
+    const httpTable = {
+      header: ["Name", "Photo"],
+      rows: [
+        ["A", "http://insecure.example.se/a.jpg"],
+        ["B", "https://secure.example.se/b.jpg"],
+      ],
+    };
+    const photo: ColumnPlan[] = [
+      {
+        index: 1,
+        column: "Photo",
+        sample: "",
+        action: "new",
+        type: "image",
+      } as never,
+    ];
+    expect(detectImageHosts(httpTable, photo, [])).toEqual([
+      "secure.example.se",
+    ]);
+  });
   test("detectImageHosts reads existing image fields", () => {
     const existing: ColumnPlan[] = [
       {

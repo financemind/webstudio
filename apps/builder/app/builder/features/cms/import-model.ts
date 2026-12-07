@@ -330,7 +330,9 @@ export const detectImageHosts = (
       const first = (row[plan.index] ?? "").split(";")[0]!.trim();
       let host: string;
       try {
-        host = new URL(first).hostname.toLowerCase();
+        const url = new URL(first);
+        if (url.protocol !== "https:") continue;
+        host = url.hostname.toLowerCase();
       } catch {
         continue;
       }
