@@ -18,10 +18,13 @@ import { $selectedPage, selectPage } from "~/shared/nano-states";
 import { $dataSources } from "~/shared/sync/data-stores";
 import {
   CARD_TYPES,
+  FILTER_EQUALS_TYPES,
   clampLimit,
   dataSourceName,
   defaultCardFields,
   descriptionExpression,
+  filterSearchParams,
+  filterValues,
   isTemplatePath,
   itemUrlExpression,
   listPathDefault,
@@ -37,8 +40,9 @@ import {
   collectionProbeFragment,
   notPlacedFields,
   templateBodyFragment,
+  type ImageShape,
 } from "./fragments";
-import { visibleFields } from "./model";
+import { NONE_VALUE, visibleFields } from "./model";
 import type { CmsCollection, Locale } from "./types";
 
 type Props = {
@@ -81,6 +85,23 @@ export const AddListView = ({
   );
   const sorts = sortOptions(collection.fields);
   const [sort, setSort] = useState(sorts[0]!.value);
+  const [filterField, setFilterField] = useState(NONE_VALUE);
+  const [filterValue, setFilterValue] = useState("");
+  const [upcomingField, setUpcomingField] = useState(NONE_VALUE);
+  const [imageShape, setImageShape] = useState<ImageShape>("wide");
+  const equalsChoices = visibleFields(collection.fields).filter((f) =>
+    FILTER_EQUALS_TYPES.has(f.type)
+  );
+  const dateChoices = visibleFields(collection.fields).filter(
+    (f) => f.type === "date"
+  );
+  const chosenFilter = equalsChoices.find((f) => f.id === filterField);
+  const chosenFilterValues =
+    chosenFilter === undefined ? [] : filterValues(chosenFilter);
+  const chosenUpcoming = dateChoices.find((f) => f.id === upcomingField);
+  const hasImageCard = cardChoices.some(
+    (f) => f.type === "image" && cardIds.includes(f.id)
+  );
   const [limit, setLimit] = useState("12");
   const [linkOn, setLinkOn] = useState(true);
   const [linkPath, setLinkPath] = useState(listPathDefault(collection, "sv"));
@@ -89,6 +110,12 @@ export const AddListView = ({
   const changeLocale = (next: Locale) => {
     setLocale(next);
     setLinkPath(listPathDefault(collection, next));
+  };
+
+  const changeFilterField = (next: string) => {
+    setFilterField(next);
+    const field = equalsChoices.find((f) => f.id === next);
+    setFilterValue(field === undefined ? "" : (filterValues(field)[0] ?? ""));
   };
 
   const submit = () => {
@@ -114,11 +141,16 @@ export const AddListView = ({
                 name,
                 method: "get",
                 url: listUrlExpression(publicUrl, projectId, collection),
-                searchParams: listSearchParams(
-                  locale,
-                  clampLimit(Number(limit)),
-                  sort
-                ).map(({ name, value }) => ({
+                searchParams: [
+                  ...listSearchParams(locale, clampLimit(Number(limit)), sort),
+                  ...filterSearchParams({
+                    equals:
+                      chosenFilter !== undefined && filterValue !== ""
+                        ? { key: chosenFilter.key, value: filterValue }
+                        : undefined,
+                    upcoming: chosenUpcoming?.key,
+                  }),
+                ].map(({ name, value }) => ({
                   name,
                   value: { type: "literal" as const, value },
                 })),
@@ -135,6 +167,8 @@ export const AddListView = ({
               fields: collection.fields,
               cardFieldIds: cardIds,
               linkPath: linkOn ? linkPath : undefined,
+              imageShape,
+              locale,
             }),
             insertIndex:
               typeof target.position === "number" ? target.position : undefined,
@@ -198,6 +232,60 @@ export const AddListView = ({
               onChange={setSort}
             />
           </Flex>
+          <Flex direction="column" gap="1">
+            <Label>Filter</Label>
+            <Text color="subtle">Only items where</Text>
+            <Select
+              options={[NONE_VALUE, ...equalsChoices.map((f) => f.id)]}
+              value={filterField}
+              getLabel={(value) =>
+                value === NONE_VALUE
+                  ? "No filter"
+                  : (equalsChoices.find((f) => f.id === value)?.label ?? value)
+              }
+              onChange={changeFilterField}
+            />
+            {chosenFilterValues.length > 0 && (
+              <Select
+                options={chosenFilterValues}
+                value={filterValue}
+                onChange={setFilterValue}
+              />
+            )}
+            {dateChoices.length > 0 && (
+              <>
+                <Text color="subtle">Only upcoming</Text>
+                <Select
+                  options={[NONE_VALUE, ...dateChoices.map((f) => f.id)]}
+                  value={upcomingField}
+                  getLabel={(value) =>
+                    value === NONE_VALUE
+                      ? "All dates"
+                      : (dateChoices.find((f) => f.id === value)?.label ??
+                        value)
+                  }
+                  onChange={setUpcomingField}
+                />
+              </>
+            )}
+          </Flex>
+          {hasImageCard && (
+            <Flex direction="column" gap="1">
+              <Label>Image shape</Label>
+              <Select<ImageShape>
+                options={["wide", "square", "portrait"]}
+                value={imageShape}
+                getLabel={(value: ImageShape) =>
+                  value === "wide"
+                    ? "Wide (16:9)"
+                    : value === "square"
+                      ? "Square"
+                      : "Portrait (4:5)"
+                }
+                onChange={setImageShape}
+              />
+            </Flex>
+          )}
           <Flex direction="column" gap="1">
             <Label htmlFor="cms-list-limit">Number of items (max 100)</Label>
             <InputField
