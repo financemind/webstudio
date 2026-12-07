@@ -1,7 +1,7 @@
 # Running Velvic (our Webstudio fork)
 
 Builder for Amin and Sonja on one EC2 (eu-north-1, instance `i-017f6d45a24954929`).
-Public at **https://ws.13-63-226-149.sslip.io** (Elastic IP `13.63.226.149`, Caddy with Let's Encrypt).
+Public at **https://webstudio.financemind.com** (projects open at `p-<uuid>.webstudio.financemind.com`); the old name `https://ws.13-63-226-149.sslip.io` still works. Elastic IP `13.63.226.149`, Caddy with Let's Encrypt. DNS: A records for `webstudio.financemind.com` and `*.webstudio.financemind.com`. Caddy's config is the template in `ops/user-data.sh`; after changing it, run `ops/caddy-reload.sh` on the box.
 Security group opens only 80/443. Admin access is AWS SSM only (no SSH).
 Design: sweden-hq `docs/superpowers/specs/2026-12-06-webstudio-fork-design.md` (decisions 030–032).
 
@@ -93,7 +93,7 @@ Not product gaps, found in the Senzime test build:
 The builder's own Publish button needs Webstudio's cloud and does nothing here. Sites are published from the box instead, one folder per site in `sites/` (a pnpm workspace package, like upstream's `fixtures/`):
 
 - `sites/<site>/` keeps only `package.json`, `site.env` (port and image hosts, no secrets) and `.template/` (points the runtime packages at this repo, `workspace:*`). The exported project, generated app and build are git-ignored.
-- Each site runs as `velvic-site@<site>` (`ops/velvic-site@.service`, react-router-serve on 127.0.0.1) behind Caddy at `https://<site>.13-63-226-149.sslip.io`, with `X-Robots-Tag: noindex, nofollow`. CMS lists and template pages read the public CMS API on each request, so publishing in the CMS shows up without a rebuild.
+- Each site runs as `velvic-site@<site>` (`ops/velvic-site@.service`, react-router-serve on 127.0.0.1) behind Caddy at `https://<site>.13-63-226-149.sslip.io` plus any `PUBLIC_HOSTS` in its `site.env` (e.g. `senzime.webstudio.financemind.com`), with `X-Robots-Tag: noindex, nofollow`. CMS lists and template pages read the public CMS API on each request, so publishing in the CMS shows up without a rebuild.
 - **New site** (once): add `sites/<site>/` with those three files, run `pnpm install` and commit the lockfile, deploy. Then on the box, in `sites/<site>`, run `node ../../packages/cli/local.js link --link '<share link>'` with a **view-only** share link from the builder's Share dialog (the token lands in `~/.config/webstudio-nodejs/`, never in git; revoke it in Share). Last, `ops/site-setup.sh <site>` installs the unit and the Caddy host.
 - **Publish** after changes in the builder: `cd ~/webstudio && ops/publish.sh <site>` through SSM (a few minutes). It exports the saved project, generates and builds the site, restarts the service and prints `Published <site>`. The site is down for a few seconds during the restart.
 - Root `pnpm build` and `pnpm -r typecheck` now include `sites/*`; our scripts don't use them.
