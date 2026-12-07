@@ -12,7 +12,7 @@ import {
 } from "@webstudio-is/design-system";
 import { GearIcon } from "@webstudio-is/icons";
 import { cmsApi, type List } from "./api";
-import { isLive, statusLabel } from "./model";
+import { formatDateTime, isLive, statusLabel } from "./model";
 import type { CmsCollection, CmsItem, Locale } from "./types";
 
 type Props = {
@@ -223,7 +223,7 @@ export const ItemsView = ({
             )}
             {skipped.map((item) => (
               <Text key={`skipped-${item.slug}`} color="subtle">
-                {`${item.slug}: scheduled for ${item.at}`}
+                {`${item.slug}: scheduled for ${formatDateTime(item.at)}`}
               </Text>
             ))}
             {failures.map((item) => (

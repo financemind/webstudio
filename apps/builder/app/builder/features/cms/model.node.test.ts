@@ -6,6 +6,7 @@ import {
   canHardDelete,
   errorsByField,
   fieldLocked,
+  formatDateTime,
   formFromItem,
   itemWriteFromForm,
   newField,
@@ -213,5 +214,23 @@ describe("helpers", () => {
     // older responses without publishedStatus fall back to _status
     expect(statusLabel({ id: "1", _status: "published" })).toBe("Published");
     expect(isLive(undefined)).toBe(false);
+  });
+});
+
+describe("formatDateTime", () => {
+  test("shows an ISO time as local date and time", () => {
+    expect(
+      formatDateTime("2026-12-08T06:00:00.000Z", "en-US", "Europe/Stockholm")
+    ).toBe("12/8/2026, 7:00:00 AM");
+    expect(
+      formatDateTime("2026-12-08T06:00:00.000Z", "sv-SE", "Europe/Stockholm")
+    ).toBe("2026-12-08 07:00:00");
+  });
+
+  test("empty stays empty and unparseable values pass through", () => {
+    expect(formatDateTime(undefined)).toBe("");
+    expect(formatDateTime(null)).toBe("");
+    expect(formatDateTime("")).toBe("");
+    expect(formatDateTime("not a date")).toBe("not a date");
   });
 });

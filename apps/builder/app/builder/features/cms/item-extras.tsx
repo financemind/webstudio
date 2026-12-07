@@ -10,11 +10,8 @@ import {
   toast,
 } from "@webstudio-is/design-system";
 import { cmsApi, type ItemVersion, type ScheduleJob } from "./api";
-import { localInputToIso } from "./model";
+import { formatDateTime, localInputToIso } from "./model";
 import type { Locale } from "./types";
-
-const formatDate = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleString() : "";
 
 export const ItemSchedule = ({
   itemId,
@@ -75,7 +72,7 @@ export const ItemSchedule = ({
       {jobs.map((job) => (
         <Flex key={job.id} gap="2" align="center" justify="between">
           <Text color={job.failed ? "destructive" : "main"}>
-            {job.type} {formatDate(job.at)}
+            {job.type} {formatDateTime(job.at)}
             {job.locale ? ` (${job.locale})` : ""}
             {job.failed ? ` failed: ${job.error ?? "unknown error"}` : ""}
           </Text>
@@ -149,7 +146,8 @@ export const ItemHistory = ({
       {versions?.map((entry) => (
         <Flex key={entry.id} gap="2" align="center" justify="between">
           <Text truncate>
-            {formatDate(entry.createdAt)} · {entry.version._status ?? "draft"} ·{" "}
+            {formatDateTime(entry.createdAt)} ·{" "}
+            {entry.version._status ?? "draft"} ·{" "}
             {entry.version.name || "Untitled"}
           </Text>
           {canRestore && (

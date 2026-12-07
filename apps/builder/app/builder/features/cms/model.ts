@@ -187,6 +187,25 @@ export const localInputToIso = (value: string): string | undefined => {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 };
 
+/** An ISO time as the viewer's local date and time, e.g. "12/8/2026, 7:00:00 AM"; unparseable values come back as they are. */
+export const formatDateTime = (
+  iso: string | null | undefined,
+  locale?: string,
+  timeZone?: string
+): string => {
+  if (iso === null || iso === undefined || iso === "") {
+    return "";
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  return date.toLocaleString(
+    locale,
+    timeZone === undefined ? undefined : { timeZone }
+  );
+};
+
 /** Link targets the rich text editor accepts. */
 export const isSafeLinkUrl = (url: string): boolean => {
   const value = url.trim();
