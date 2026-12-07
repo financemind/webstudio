@@ -77,6 +77,16 @@ Build and higher also get:
 
 - **Add list to page** and **Create template page** in a collection's items view. Both add a Resource that reads the public CMS API (`CMS_PUBLIC_URL/api/public/<projectId>/<collection>`), so the page shows published items only. Swedish paths are `/<collection>` and English ones `/en/<collection>`; each page has a fixed `?locale=` and page language. The template page is made by the one runtime operation the fork adds, the internal `system.createCmsTemplatePage` (`packages/project-build/src/runtime/cms-template.ts`), so it's one undo step. Re-read `runtime-ui.ts` and `cms-template.ts` on each upstream sync.
 - **Import from Webflow CSV** in collection settings. Items arrive as drafts matched by slug, references are matched by slug, and images are copied into the CMS only from the four Webflow CDN hosts (`apps/builder/app/services/cms/webflow.ts`), through `cms-image-fetch.server.ts`, which pins connections to public addresses. Import one language at a time, and import reference targets (e.g. authors) before the collections that point at them.
+  - **Image hosts:** the import view also lists up to 5 extra hosts (pre-filled from the image columns, https only). They go through the same checks: https on 443, public addresses only, pinned connections, redirects re-checked.
+- **Publish all drafts** in a collection's items view, in batches of 50, oldest first. Items with a pending scheduled publish are skipped and listed, so an embargo holds. Items that fail validation are listed with the reason; required fields are checked for the default locale only, as with a single publish.
+- **Lists** (Add list): the order defaults to the first date field, newest first ("Recently added" and "First added" are the CMS creation times). A list can filter on one option or switch field (`where[<key>]=<value>`) and show only upcoming dates (`where[<key>][gte]=today`, Stockholm date). Cards offer an image shape (wide 16:9, square, portrait 4:5) and link text in the page language ("Läs mer" / "Read more").
+- **Dates** come pre-formatted from the CMS per locale (`_formatted.<key>`, e.g. "1 december 2026"); cards and template pages fall back to the raw value.
+
+Not product gaps, found in the Senzime test build:
+
+- **Shared header and footer:** use the Slot component, not a copy per page.
+- **Fonts:** an upload makes one family per font file's name table, so Medium and SemiBold can become separate families. Prefer a variable font, or one file per family. Setting the font once on Global root covers every page (checked 2026-12-07), so there is no need to set it per page.
+- **Pasted HTML** has no mobile styles; set them in the builder.
 
 ## Not set up on purpose
 
