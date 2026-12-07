@@ -1,5 +1,7 @@
 # Running Velvic (our Webstudio fork)
 
+> **Parked since 2026-12-08.** The box, its disk and the Elastic IP are deleted, and the DNS records are removed. Nothing below runs until it is rebuilt: follow [`RESTORE.md`](RESTORE.md) (backup on Amin's Mac, tested restore). The instance id and IP below are the old ones.
+
 Builder for Amin and Sonja on one EC2 (eu-north-1, instance `i-017f6d45a24954929`).
 Public at **https://webstudio.financemind.com** (projects open at `p-<uuid>.webstudio.financemind.com`); the old name `https://ws.13-63-226-149.sslip.io` still works. Elastic IP `13.63.226.149`, Caddy with Let's Encrypt. DNS: A records for `webstudio.financemind.com` and `*.webstudio.financemind.com`. Caddy's config is the template in `ops/user-data.sh`; after changing it, run `ops/caddy-reload.sh` on the box.
 Security group opens only 80/443. Admin access is AWS SSM only (no SSH).
@@ -53,8 +55,9 @@ On a fresh local volume, run `ops/backend-up.sh` once before `pnpm dev`: upstrea
 
 ## Stop and start the server (save money)
 
-- Stop: `aws ec2 stop-instances --region eu-north-1 --instance-ids i-017f6d45a24954929`
-- Start: `aws ec2 start-instances --region eu-north-1 --instance-ids i-017f6d45a24954929` (the builder and Caddy come back by themselves; the Elastic IP stays)
+- Stop: `aws ec2 stop-instances --region eu-north-1 --instance-ids <id>`. A stopped box still pays for its disk and Elastic IP (about $7 a month for 40 GB).
+- Start: `aws ec2 start-instances --region eu-north-1 --instance-ids <id>` (the builder and Caddy come back by themselves; the Elastic IP stays).
+- To pay nothing, park it instead: back up, delete, rebuild later (`RESTORE.md`).
 
 ## Snapshot before big changes or upstream merges
 
