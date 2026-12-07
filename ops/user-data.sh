@@ -7,6 +7,12 @@
 # p-<project-uuid>-dot-ws.<ipdash>.sslip.io. sslip.io can't give us a wildcard
 # certificate, so Caddy fetches one certificate per project name on first use
 # (on-demand TLS), and only for names the local "ask" check allows.
+#
+# The same services also answer on webstudio.financemind.com (DNS: an A record
+# for it and for *.webstudio.financemind.com). There the builder is
+# webstudio.financemind.com, projects are p-<uuid>.webstudio.financemind.com,
+# the CMS is cms.webstudio.financemind.com. ops/caddy-reload.sh re-renders this
+# Caddyfile on a running box.
 # Safe to re-run: it rewrites the Caddyfile and restarts Caddy.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
@@ -19,12 +25,12 @@ cat >/etc/caddy/Caddyfile <<'EOF'
 	}
 }
 
-ws.__IPDASH__.sslip.io {
+ws.__IPDASH__.sslip.io, webstudio.financemind.com {
 	encode gzip
 	reverse_proxy 127.0.0.1:3000
 }
 
-cms.__IPDASH__.sslip.io {
+cms.__IPDASH__.sslip.io, cms.webstudio.financemind.com {
 	encode gzip
 	@public {
 		path /api/public/* /api/media/file/*
@@ -38,7 +44,7 @@ cms.__IPDASH__.sslip.io {
 	}
 }
 
-https://*.__IPDASH__.sslip.io {
+https://*.__IPDASH__.sslip.io, https://*.webstudio.financemind.com {
 	tls {
 		on_demand
 	}
@@ -52,7 +58,7 @@ import /etc/caddy/sites/*.caddy
 # Only project names may get a certificate.
 http://127.0.0.1:5555 {
 	bind 127.0.0.1
-	@project expression `{query.domain}.matches("^p-[0-9a-f-]{36}-dot-ws\\.__IPDASH__\\.sslip\\.io$")`
+	@project expression `{query.domain}.matches("^p-[0-9a-f-]{36}-dot-ws\\.__IPDASH__\\.sslip\\.io$") || {query.domain}.matches("^p-[0-9a-f-]{36}\\.webstudio\\.financemind\\.com$")`
 	respond @project 200
 	respond 404
 }
