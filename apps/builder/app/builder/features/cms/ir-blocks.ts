@@ -40,7 +40,7 @@ export const calendarCollection = (collections: CmsCollection[]) => {
   const dated = collections.filter(
     (c) =>
       c.archived !== true &&
-      c.source === undefined &&
+      !c.source && // the CMS sends null for collections without a source
       c.fields.some((f) => f.type === "date" && f.archived !== true)
   );
   return (

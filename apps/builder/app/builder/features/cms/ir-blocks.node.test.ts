@@ -63,6 +63,12 @@ describe("IR blocks", () => {
     expect(ids).toEqual(["insider", "share", "owners", "calendar"]);
   });
 
+  test("the calendar accepts collections whose source is null (as the CMS sends it)", () => {
+    expect(
+      calendarCollection([{ ...events, source: null }, insider])?.slug
+    ).toBe("events");
+  });
+
   test("the calendar uses an events-like dated collection, never an IR one", () => {
     expect(calendarCollection([news, events, insider])?.slug).toBe("events");
     expect(calendarCollection([news, insider])?.slug).toBe("news");
