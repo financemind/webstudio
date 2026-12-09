@@ -77,4 +77,12 @@ Needs `aws login` on the Mac and the Session Manager plugin (`brew install --cas
 9. **Check.** Sign in at https://webstudio.financemind.com with the same secret, open "Senzime (test)", and open https://senzime.webstudio.financemind.com/en/investors. The IR jobs run by themselves (insiders at 06:00 and 18:00 UTC, share facts every 30 minutes).
 10. **Clean up.** `rm -rf ~/restore ~/velvic-backup.tar.gz` on the box.
 
+## Tools and things learned while parking
+
+- `ops/ssm-run.sh` runs a command on the box from the Mac through SSM (`INSTANCE_ID=i-… ops/ssm-run.sh '<cmd>'`). Send multi-line scripts base64-encoded (example in the script); zsh quoting breaks them otherwise.
+- `ops/backup.sh` made this backup. Run it again before the next shutdown, then copy the archive down the same way it goes up (port forward, reversed).
+- The full builder dump does not load into the stock postgres image (it references Supabase roles). That is why `restore.sh` truncates the migrated tables and loads the `public` rows only. The pg_dump warnings about circular foreign keys are harmless with `--disable-triggers`.
+- `curl` to the builder's `/login` gets 403 without `-H 'Sec-Fetch-Mode: navigate'` (cross-origin protection). Not a fault.
+- A port forward fails if something on the box already listens on 8765: kill it first.
+
 The old sslip.io names follow the IP (`ws.<IPDASH>.sslip.io`), so they change with it. Only the `financemind.com` names stay the same.
